@@ -2124,13 +2124,32 @@ function renderAuth(done, notInvited){
   const a = {mode: 'login'};
   const finish = () => { box.hidden = true; box.replaceChildren(); document.body.classList.remove('lock'); done(true); };
   function waiting(){
+    const nmIn = h('input', {class: 'inp', id: 'w-name', type: 'text', autocomplete: 'name', placeholder: '例：近藤 花子'});
+    const ntIn = h('input', {class: 'inp', id: 'w-note', type: 'text', autocomplete: 'off', placeholder: '例：カブ隊副長／うさぎ 近藤広晴の母'});
+    const st = h('p', {class: 'hint', 'aria-live': 'polite'});
+    const send = h('button', {class: 'btn primary', type: 'button'}, '参加を申請する');
+    send.addEventListener('click', async () => {
+      const name = nmIn.value.trim();
+      if (!name){ st.textContent = 'お名前を入れてください。'; nmIn.focus(); return; }
+      send.disabled = true;
+      const note = ntIn.value.trim();
+      if (!note){ st.textContent = '役職か、お子さんの名前を入れてください。'; ntIn.focus(); return; }
+      const {error} = await sb.from('join_requests').upsert({email: myEmail, name: name, note: note, created_at: new Date().toISOString()}, {onConflict: 'email'});
+      send.disabled = false;
+      if (error){ st.textContent = '申請できませんでした。通信を確認して、もう一度押してください。'; return; }
+      send.textContent = '申請しました';
+      st.textContent = '申請しました。オーナーが許可すると使えるようになります。許可されたら「許可されたか確かめる」を押してください。';
+    });
     box.replaceChildren(h('div', {class: 'auth'}, LOGO(), h('h1', {}, 'スカウト名簿'),
-      h('p', {}, 'このメールアドレスは、まだ名簿のメンバーに登録されていません。'),
+      h('p', {}, 'このメールアドレスは、まだ名簿のメンバーではありません。'),
       h('p', {class: 'num', style: 'font-weight:700'}, myEmail),
-      h('p', {class: 'hint'}, 'オーナーにこのメールアドレスを伝えて、メンバーに追加してもらってください。追加されたら「もう一度確かめる」を押します。'),
-      h('div', {class: 'btnrow'},
-        h('button', {class: 'btn primary', type: 'button', onclick: async e => { e.target.disabled = true; if (await fetchRole()) finish(); else { e.target.disabled = false; toast('まだ追加されていません。'); } }}, 'もう一度確かめる'),
-        h('button', {class: 'btn', type: 'button', onclick: async () => { try { await sb.auth.signOut(); } catch (e) {} myEmail = ''; form(); }}, '別のアドレスで入る'))));
+      h('p', {class: 'hint'}, 'オーナーが確認して許可すると、名簿が見られるようになります。'),
+      h('div', {class: 'fld'}, h('label', {for: 'w-name'}, 'お名前'), nmIn),
+      h('div', {class: 'fld'}, h('label', {for: 'w-note'}, '役職、またはお子さんの名前'), ntIn),
+      h('div', {class: 'btnrow'}, send), st,
+      h('div', {class: 'btnrow', style: 'margin-top:20px'},
+        h('button', {class: 'btn', type: 'button', onclick: async e => { e.target.disabled = true; if (await fetchRole()) finish(); else { e.target.disabled = false; toast('まだ許可されていません。'); } }}, '許可されたか確かめる'),
+        h('button', {class: 'btn ghost', type: 'button', onclick: async () => { try { await sb.auth.signOut(); } catch (e) {} myEmail = ''; form(); }}, '別のアドレスで入る'))));
   }
   function form(){
     const signup = a.mode === 'signup';
@@ -2176,6 +2195,21 @@ function renderAuth(done, notInvited){
 }
 
 /* ---------- メンバーと利用状況（オーナーだけ） ---------- */
+function updateReqBadge(n){
+  const b = $('#b-members');
+  if (b) b.textContent = n ? 'メンバーと利用状況（申請' + n + '件）' : 'メンバーと利用状況';
+  if (b) b.classList.toggle('primary', !!n);
+}
+async function checkRequests(){
+  if (myRole !== 'owner') return;
+  try {
+    const [mr, rq] = await Promise.all([sb.from('members').select('email'), sb.from('join_requests').select('email')]);
+    const mem = new Set(((mr && mr.data) || []).map(m => m.email));
+    const n = ((rq && rq.data) || []).filter(r => !mem.has(r.email)).length;
+    updateReqBadge(n);
+    if (n) toast('参加申請が' + n + '件あります。「メンバーと利用状況」から許可できます。');
+  } catch (e) {}
+}
 function fmtDT(iso){
   const d = new Date(iso);
   if (isNaN(d)) return '';
@@ -2187,9 +2221,10 @@ async function openMembers(keep){
   const bar = h('div', {class: 'bar'}, h('button', {class: 'btn ghost', type: 'button', onclick: closeOv}, '← 一覧'));
   if (!keep) showOv(h('div', {class: 'panel'}, bar, h('h2', {class: 'nm', style: 'margin-top:8px'}, 'メンバーと利用状況'), h('p', {class: 'sub'}, '読み込み中…')));
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
-  const [mr, lr] = await Promise.all([
+  const [mr, lr, rq] = await Promise.all([
     sb.from('members').select('email,name,role,created_at').order('created_at'),
-    sb.from('access_log').select('email,opened_at').gte('opened_at', since).order('opened_at', {ascending: false}).limit(5000)
+    sb.from('access_log').select('email,opened_at').gte('opened_at', since).order('opened_at', {ascending: false}).limit(5000),
+    sb.from('join_requests').select('email,name,note,created_at').order('created_at')
   ]);
   if (!state.view || state.view.type !== 'members') return;
   if (mr.error){ showOv(h('div', {class: 'panel'}, bar, h('div', {class: 'empty'}, h('span', {}, '読み込めませんでした。通信を確認してください。')))); return; }
@@ -2237,18 +2272,43 @@ async function openMembers(keep){
         del),
       sel);
   });
+  const reqs = ((rq && rq.data) || []).filter(r => !members.some(m => m.email === r.email));
+  updateReqBadge(reqs.length);
+  const reqRows = reqs.map(r => {
+    const sel = h('select', {class: 'inp', 'aria-label': (r.name || r.email) + 'の役割'}, ['viewer', 'attend', 'editor'].map(x => h('option', {value: x}, ROLE_LABEL[x] + '（' + ROLE_HELP[x] + '）')));
+    const ok = h('button', {class: 'btn primary small', type: 'button'}, '許可');
+    const ng = h('button', {class: 'btn small', type: 'button'}, '断る');
+    ok.addEventListener('click', async () => {
+      ok.disabled = true;
+      const {error} = await sb.from('members').upsert({email: r.email, name: [r.name, r.note].filter(Boolean).join('（') + (r.note ? '）' : ''), role: sel.value});
+      if (error){ ok.disabled = false; toast('許可できませんでした'); return; }
+      await sb.from('join_requests').delete().eq('email', r.email);
+      toast((r.name || r.email) + 'さんを許可しました。「許可されたか確かめる」を押すと使えます。');
+      openMembers(true);
+    });
+    ng.addEventListener('click', async () => {
+      if (ng.dataset.ok !== '1'){ ng.dataset.ok = '1'; ng.textContent = '本当に断る'; return; }
+      await sb.from('join_requests').delete().eq('email', r.email);
+      toast('申請を断りました'); openMembers(true);
+    });
+    return h('div', {class: 'mrow'},
+      h('div', {class: 'mtop'}, h('div', {style: 'min-width:0'}, h('div', {class: 'gn'}, r.name || '（名前なし）'), r.note ? h('div', {class: 'sub'}, r.note) : null, h('div', {class: 'sub num'}, r.email), h('div', {class: 'usage'}, fmtDT(r.created_at) + 'に申請'))),
+      sel, h('div', {class: 'btnrow', style: 'margin-top:0'}, ok, ng));
+  });
   const opened = members.filter(m => use.has(m.email)).length;
   const recent = logs.slice(0, 30);
   showOv(h('div', {class: 'panel'}, bar,
     h('h2', {class: 'nm', style: 'margin-top:8px'}, 'メンバーと利用状況'),
     h('div', {class: 'asum'}, 'この30日で開いた人：' + opened + ' / ' + members.length + '人'),
     h('p', {class: 'hint'}, 'この画面と利用記録は、オーナーにしか見えません。'),
-    h('div', {class: 'sec'}, h('h3', {}, 'メンバーを追加'),
+    h('div', {class: 'sec'}, h('h3', {}, '申請中の人（' + reqs.length + '人）'),
+      reqRows.length ? reqRows : h('p', {class: 'hint'}, '申請はありません。名簿のURLを送ると、相手が自分のメールアドレスで登録して申請します。届いたら、ここで役割を選んで「許可」を押してください。')),
+    h('div', {class: 'sec'}, h('h3', {}, 'メールアドレスで直接追加'),
       h('div', {class: 'fld', style: 'margin-top:0'}, h('label', {for: 'm-email'}, 'メールアドレス'), em),
       h('div', {class: 'fld'}, h('label', {for: 'm-name'}, '名前'), nm),
       h('div', {class: 'fld'}, h('label', {for: 'm-role'}, '役割'), rl),
       amsg, h('div', {class: 'btnrow'}, add),
-      h('p', {class: 'hint'}, '追加した人に、このアプリのURLを伝えてください。その人が「はじめて使う」から同じメールアドレスで登録すると、名簿が見られるようになります。')),
+      h('p', {class: 'hint'}, '相手のアドレスがわかっているときは、ここで先に追加することもできます。その人が「はじめて使う」から同じアドレスで登録すると、すぐに名簿が見られます。')),
     h('div', {class: 'sec'}, h('h3', {}, 'メンバー（' + members.length + '人）'), rows),
     h('div', {class: 'sec'}, h('h3', {}, '最近の利用'),
       recent.length ? recent.map(l => h('div', {class: 'srow'}, h('span', {class: 'gn'}, nameOf(l.email)), h('span', {class: 'sub pst'}, fmtDT(l.opened_at))))
@@ -2393,6 +2453,7 @@ async function boot(){
   $('#b-logout').hidden = false;
   $('#me').textContent = '　ログイン中：' + myEmail + '（' + ROLE_LABEL[myRole] + '）';
   logVisit();
+  checkRequests();
   if (!db){ state.error = 'nodb'; renderList(); return; }
   try {
     db.collection('leaders').onSnapshot(snap => {
