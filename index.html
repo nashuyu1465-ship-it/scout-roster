@@ -1,0 +1,2437 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>スカウト名簿</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="スカウト名簿">
+<meta name="theme-color" content="#f1f4ee">
+<meta name="robots" content="noindex,nofollow">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<style>
+/* Layout: sticky header (title, count, actions, search, group chips) over a 2-up photo card grid; detail, edit and quiz open as full-screen sheets */
+:root{
+  --bg:#f1f4ee;--surface:#ffffff;--ink:#17231c;--ink-2:#58675d;--line:#d6ddd1;
+  --accent:#2b6b4d;--accent-ink:#ffffff;--accent-soft:#dbeadf;--warn:#b3261e;--tag:#e6ebdd;
+  --f-display:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic",sans-serif;
+  --f-body:"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1612;--surface:#17211b;--ink:#e6eee8;--ink-2:#9bafa2;--line:#2a392f;
+    --accent:#7fc9a1;--accent-ink:#0a1a11;--accent-soft:#1d3527;--warn:#ff8f86;--tag:#233128;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1612;--surface:#17211b;--ink:#e6eee8;--ink-2:#9bafa2;--line:#2a392f;
+  --accent:#7fc9a1;--accent-ink:#0a1a11;--accent-soft:#1d3527;--warn:#ff8f86;--tag:#233128;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6;-webkit-text-size-adjust:100%}
+body.lock{overflow:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:980px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);padding-block:12px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.trow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-family:var(--f-display);font-size:22px;line-height:1.2;margin:0;font-weight:700;text-wrap:balance}
+.cnt{font-size:13px;color:var(--ink-2);min-height:1.2em}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn{font-weight:500;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:8px 14px;min-height:40px;cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.danger{color:var(--warn);border-color:var(--warn)}
+.btn.ghost{border-color:transparent;background:transparent;padding-left:4px}
+.btn.small{min-height:34px;padding:4px 10px;font-size:13px}
+.btn.big{min-height:52px;font-size:17px;width:100%}
+.btn:disabled{opacity:.5;cursor:default}
+.inp{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);min-width:0}
+textarea.inp{min-height:96px;resize:vertical}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips.scroll{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}
+.chip{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 14px;min-height:36px;cursor:pointer;font-size:14px}
+.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--ink);font-weight:700}
+.banner{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--tag);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;padding-top:16px}
+.card{display:block;text-align:left;padding:0;border:1px solid var(--line);background:var(--surface);border-radius:14px;overflow:hidden;cursor:pointer;min-width:0}
+.ph{aspect-ratio:1;max-width:100%;background:var(--accent-soft);display:grid;place-items:center;overflow:hidden}
+.ph img{width:100%;height:100%;object-fit:cover;object-position:50% 25%;display:block}
+.ini{font-family:var(--f-display);font-size:44px;color:var(--accent);font-weight:700}
+.cb{padding:10px 12px 12px;display:flex;flex-direction:column;gap:2px}
+.cn{font-family:var(--f-display);font-weight:700;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+.ck{font-size:12px;color:var(--ink-2)}
+.cm{font-size:13px;color:var(--ink-2);display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:2px}
+.tag{display:inline-block;background:var(--tag);border-radius:6px;padding:0 8px;font-size:12px;line-height:1.7;color:var(--ink)}
+.tag.lead{background:var(--accent-soft);color:var(--ink)}
+.empty{padding:56px 8px;text-align:center;color:var(--ink-2);display:flex;flex-direction:column;align-items:center;gap:16px}
+.empty strong{color:var(--ink);font-family:var(--f-display);font-size:18px}
+.foot{margin-top:32px;font-size:12px;color:var(--ink-2)}
+.overlay{position:fixed;inset:0;z-index:40;overflow-y:auto;background:var(--bg);overscroll-behavior:contain}
+.panel{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px}
+.hero{width:min(100%,360px);margin:8px auto 0;border-radius:18px;overflow:hidden}
+.hero .ini{font-size:96px}
+.nm{font-family:var(--f-display);font-size:26px;line-height:1.3;margin:16px 0 0;overflow-wrap:anywhere}
+.kn{color:var(--ink-2);font-size:14px}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tags .tag{font-size:14px;padding:2px 10px}
+.sec{margin-top:24px}
+.sec h3{font-size:12px;letter-spacing:.08em;color:var(--ink-2);margin:0 0 6px;font-weight:700}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.gn{font-weight:500;overflow-wrap:anywhere}
+.sub{font-size:13px;color:var(--ink-2)}
+.tel{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.num{font-variant-numeric:tabular-nums;user-select:text;-webkit-user-select:text}
+.note{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.mini{width:28px;height:28px;border-radius:50%;flex:none}
+.mini .ini{font-size:14px}
+.fld{display:flex;flex-direction:column;gap:6px;margin-top:16px}
+.fld label,.lbl{font-size:13px;font-weight:700;color:var(--ink-2)}
+.hint{font-size:12px;color:var(--ink-2)}
+.pbox{display:flex;align-items:center;gap:14px;margin-top:8px;flex-wrap:wrap}
+.pv{width:120px;border-radius:16px}
+.pbtns{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.btn.lab{display:inline-flex;align-items:center}
+.grow{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.g2{display:flex;gap:8px;align-items:center}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.emsg{color:var(--warn);font-size:14px;min-height:1.4em;margin-top:8px}
+.quiz{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;margin-top:8px}
+.quiz .hero{margin-top:0}
+.panel.wide{max-width:820px}
+.xwrap{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface);margin-top:8px;-webkit-overflow-scrolling:touch}
+.xt{border-collapse:separate;border-spacing:0;font-size:13px;line-height:1.3}
+.xt th,.xt td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 8px;white-space:nowrap;max-width:9em;overflow:hidden;text-overflow:ellipsis;height:34px}
+.xt thead th{position:sticky;top:0;background:var(--tag);z-index:2;font-weight:700;color:var(--ink-2)}
+.xt th.rn{position:sticky;left:0;background:var(--tag);color:var(--ink-2);z-index:1;font-weight:500;text-align:right;min-width:2.6em}
+.xt thead th.rn{z-index:3}
+.xt td{cursor:pointer;color:var(--ink)}
+.xt td.sel{background:var(--accent-soft)}
+.xt td.anc{outline:2px solid var(--accent);outline-offset:-2px}
+.ck-row{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.ck-row input{width:22px;height:22px;flex:none;accent-color:var(--accent)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:60;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;max-width:calc(100% - 32px)}
+.cntrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--surface);color:var(--ink);padding:2px 14px;min-height:30px;font-size:13px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.rb{display:inline-block;margin-left:8px;border-radius:999px;font-size:12px;font-weight:700;padding:0 10px;line-height:1.7;vertical-align:middle;font-family:var(--f-body);white-space:nowrap}
+.rb.lead1{background:var(--accent);color:var(--accent-ink);border:1.5px solid var(--accent)}
+.rb.lead2{background:transparent;color:var(--ink);border:1.5px solid var(--accent)}
+.tags .rb,.cm .rb{margin-left:0}
+.tags .rb{font-size:14px;padding:0 12px}
+.sepv{display:inline-block;width:1px;align-self:stretch;background:var(--line);margin:4px 2px;flex:none}
+.crop{position:fixed;inset:0;z-index:55;background:var(--bg);overflow-y:auto;display:flex;flex-direction:column;align-items:center;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+.cbar{position:sticky;top:0;z-index:2;width:100%;max-width:560px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px;background:var(--bg)}
+.cbody{width:100%;max-width:560px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.cvp{position:relative;overflow:hidden;border-radius:12px;touch-action:none;background:#fff;cursor:grab;max-width:100%}
+.cvp:active{cursor:grabbing}
+.cguide{position:absolute;inset:0;pointer-events:none;border-radius:50%;box-shadow:0 0 0 1px rgba(255,255,255,.9),0 0 0 999px rgba(0,0,0,.22)}
+.czl{display:flex;align-items:center;gap:12px;width:100%;max-width:360px;font-weight:700;font-size:13px;color:var(--ink-2)}
+.czoom{flex:1;accent-color:var(--accent);min-height:32px;min-width:0}
+.lh{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--f-display);font-size:15px;margin:20px 0 0;padding-bottom:6px;border-bottom:2px solid var(--accent)}
+.lhn{font-size:12px;color:var(--ink-2);font-weight:500}
+.rows{display:flex;flex-direction:column}
+.lrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:8px 2px;min-height:60px;background:transparent;border:0;border-bottom:1px solid var(--line);cursor:pointer;min-width:0}
+.lrow.static{cursor:default;align-items:flex-start;padding:12px 2px}
+.lmain{flex:1;min-width:0}
+.lside{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
+.mini.lg{width:44px;height:44px}
+.mini.lg .ini{font-size:20px}
+.st{display:inline-block;border-radius:6px;padding:0 8px;font-size:12px;line-height:1.7;font-weight:700;white-space:nowrap;flex:none}
+.st.abs{background:var(--tag);background:color-mix(in srgb,var(--warn) 16%,var(--surface));color:var(--warn)}
+.st.oth{background:var(--accent-soft);color:var(--ink)}
+.as{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:10px}
+.as button{border:0;background:var(--surface);color:var(--ink);min-height:44px;font-size:14px;cursor:pointer;padding:0 2px}
+.as button+button{border-left:1px solid var(--line)}
+.as button.on{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.as button.on.abs{background:var(--warn);color:var(--accent-ink)}
+.arow{padding:12px 0;border-bottom:1px solid var(--line)}
+.ahead{display:flex;align-items:center;gap:12px;min-width:0}
+.srow{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:10px 2px;border-bottom:1px solid var(--line)}
+.hintw{font-size:13px;color:var(--warn)}
+.chk{margin-top:16px;padding:10px 12px;border:1px solid var(--warn);border-radius:10px;background:var(--tag);background:color-mix(in srgb,var(--warn) 10%,var(--surface));font-size:13px;display:flex;flex-direction:column;gap:6px}
+.asum{margin-top:10px;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.pst{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ttl{display:flex;align-items:center;gap:10px}
+.logo{width:44px;height:44px;flex:none}
+.auth{max-width:420px;margin:0 auto;padding:calc(48px + env(safe-area-inset-top,0px)) 20px 40px;display:flex;flex-direction:column;gap:4px}
+.auth .logo{width:64px;height:64px;margin-bottom:8px}
+.auth h1{font-size:26px}
+.mrow{padding:12px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.mtop{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.usage{font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.prog{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:8px}
+.prog i{display:block;height:100%;background:var(--accent);width:0}
+@media (prefers-reduced-motion:no-preference){.card{transition:transform .12s}.card:active{transform:scale(.98)}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="trow">
+      <div><div class="ttl"><svg class="logo" viewBox="0 0 64 64" role="img" aria-label="テントとたき火のイラスト"><rect width="64" height="64" rx="16" fill="var(--accent-soft)"/><circle cx="12" cy="13" r="1.8" fill="var(--accent)"/><circle cx="46" cy="9" r="1.4" fill="var(--accent)"/><circle cx="56" cy="20" r="1.2" fill="var(--accent)"/><path d="M26 18V9" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/><path d="M26 9l9 2.6L26 14.2z" fill="#e8893a"/><path d="M5 52L26 18l21 34z" fill="var(--accent)" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/><path d="M26 30l8.5 22h-17z" fill="var(--accent-soft)"/><path d="M26 30v22" stroke="var(--accent)" stroke-width="1.6"/><rect x="3" y="51" width="58" height="4" rx="2" fill="var(--accent)" opacity=".3"/><path d="M54 52c-4-4-3-8 0-12 3 4 4 8 0 12z" fill="#e8893a"/><path d="M54 52c-2-2-1.6-4.4 0-6.4 1.6 2 2 4.4 0 6.4z" fill="#f6c445"/><path d="M49 55l11-2.4M60 55l-11-2.4" stroke="#8a5a36" stroke-width="2.4" stroke-linecap="round"/></svg><h1>スカウト名簿</h1></div><div class="cntrow"><div class="cnt" id="cnt" aria-live="polite"></div><div class="seg" id="vm" role="group" aria-label="表示の切り替え"></div></div></div>
+      <div class="acts">
+        <button class="btn" id="b-att" type="button">出欠</button>
+        <button class="btn primary" id="b-add" type="button" hidden>＋ 追加</button>
+      </div>
+    </div>
+    <input class="inp" id="q" type="search" placeholder="名前・ふりがな・保護者で探す" autocomplete="off" aria-label="名簿を検索">
+    <div class="chips scroll" id="chips" hidden></div>
+  </header>
+  <div class="banner" id="note" hidden></div>
+  <main id="main"></main>
+  <div class="btnrow"><button class="btn" id="b-import" type="button" hidden>Excelから取り込む</button><button class="btn" id="b-backup" type="button" hidden>バックアップを書き出す</button><button class="btn" id="b-members" type="button" hidden>メンバーと利用状況</button><button class="btn" id="b-restore" type="button" hidden>バックアップから取り込む</button><button class="btn ghost" id="b-logout" type="button" hidden>ログアウト</button></div>
+  <p class="hint" id="backup-hint" hidden>全員の情報・出欠・班・顔写真を、1つのファイル（.json）にまとめて保存します。iPhoneでは「ファイルに保存」を選んでください。</p>
+  <p class="foot">子供たちの個人情報を含みます。共有は、必要な指導者だけにしてください。<br>安全のため、この名簿は利用記録（誰がいつ開いたか）を残しています。記録を見られるのはオーナーだけです。<span id="me"></span></p>
+</div>
+<div class="overlay" id="ov" hidden role="dialog" aria-modal="true"></div>
+<div class="overlay" id="auth" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function(){
+'use strict';
+const $ = (s, el) => (el || document).querySelector(s);
+function h(tag, props, ...kids){
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})){
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'value') e.value = v;
+    else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else e.setAttribute(k, v);
+  }
+  for (const kid of kids.flat(Infinity)){
+    if (kid == null || kid === false) continue;
+    e.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return e;
+}
+
+const state = {scouts: [], byId: new Map(), loaded: false, slow: false, error: null, q: '', group: '', kumi: '', role: '', view: null, mode: 'list', leaders: [], leaderById: new Map(), events: [], evById: new Map(), hans: [], hanById: new Map(), han: ''};
+let db = null, assets = null, downloads = null, canEdit = false;
+
+/* ---------- 年齢・学年（誕生日から自動計算。4月2日〜翌4月1日生まれが同学年） ---------- */
+function parseB(b){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(b || '');
+  return m ? {y: +m[1], m: +m[2], d: +m[3]} : null;
+}
+function fyNow(){ const t = new Date(); return t.getMonth() >= 3 ? t.getFullYear() : t.getFullYear() - 1; }
+function ageOf(b){
+  const p = parseB(b); if (!p) return null;
+  const t = new Date();
+  let a = t.getFullYear() - p.y;
+  if ((t.getMonth() + 1) * 100 + t.getDate() < p.m * 100 + p.d) a--;
+  return a >= 0 && a < 100 ? a : null;
+}
+function gradeNum(s){
+  const p = parseB(s.birthday), fy = fyNow();
+  if (p){
+    const by = (p.m * 100 + p.d >= 402) ? p.y : p.y - 1;
+    return fy - (by + 7) + 1;
+  }
+  if (typeof s.gradeNum === 'number' && typeof s.gradeFy === 'number') return s.gradeNum + (fy - s.gradeFy);
+  return null;
+}
+function gradeLabel(n){
+  if (n === null) return '';
+  if (n <= -3) return '未就学';
+  if (n === -2) return '年少';
+  if (n === -1) return '年中';
+  if (n === 0) return '年長';
+  if (n <= 6) return '小' + n;
+  if (n <= 9) return '中' + (n - 6);
+  if (n <= 12) return '高' + (n - 9);
+  return '';
+}
+const GRADE_OPTIONS = [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+function gradeOf(s){ return gradeLabel(gradeNum(s)); }
+/* 所属（うさぎ・しか・クマ・ボーイ）：上進は1月。学年は4月に上がるが、所属は1月・2月・3月だけ学年を、1つ上として数える。
+   小3うさぎ・小4しか・小5クマ・小6以上ボーイ（例：12月の小5はクマ、1月になるとボーイ） */
+const UNITS = ['うさぎ', 'しか', 'クマ', 'ボーイ', 'ベンチャー'];
+function unitOf(s){
+  const g = gradeNum(s);
+  const n = g === null ? null : g + (new Date().getMonth() < 3 ? 1 : 0);
+  if (n === null) return '';
+  if (n === 3) return 'うさぎ';
+  if (n === 4) return 'しか';
+  if (n === 5) return 'クマ';
+  if (n >= 6 && n <= 9) return 'ボーイ';       /* 小6〜中3 */
+  if (n >= 10 && n <= 12) return 'ベンチャー';  /* 高1〜高3（1月に中3→ベンチャー） */
+  return '';
+}
+const ROLES = ['カブ隊長', 'カブ隊副長', 'ボーイ隊副長', 'カブ隊デンリーダー', '団委員', '日野4団', '保護者', 'ボーイ隊スカウト', '退会'];
+/* 大人の並び：隊長 → 副長 → デンリーダー → 団委員 → 日野4団 → 保護者 */
+const LEAD_ORDER = ROLES;
+const LEADER_ROLES = ['カブ隊長', 'カブ隊副長', 'ボーイ隊副長', 'カブ隊デンリーダー'];
+const KUMI = ['1組', '2組', '3組', '4組'];
+const KUMI_ROLES = ['組長', '次長'];
+const HAN_ROLES = ['上級班長', '班長', '次長'];
+function hanName(s){ const x = s.han && state.hanById.get(s.han); return x ? x.name : ''; }
+/* 絞り込み：保護者がその役職のスカウトを出す */
+const ROLE_FILTERS = [['カブ隊リーダー', ['カブ隊長', 'カブ隊副長']], ['カブ隊デンリーダー', ['カブ隊デンリーダー']], ['団委員', ['団委員']], ['日野4団', ['日野4団']], ['保護者', ['保護者']], ['ボーイ隊スカウト', ['ボーイ隊スカウト']], ['退会', ['退会']]];
+function roleFilter(){ return state.role ? ROLE_FILTERS.find(x => x[0] === state.role) : null; }
+function normKumi(v){
+  const t = String(v == null ? '' : v).normalize('NFKC').trim();
+  const m = /^(\d)\s*(組|班)?$/.exec(t);
+  return m ? m[1] + '組' : t;
+}
+function kumiRoleBadge(s){
+  const out = [];
+  if (s.kumiRole) out.push(h('span', {class: 'rb ' + (s.kumiRole === '組長' ? 'lead1' : 'lead2')}, s.kumiRole));
+  if (s.hanRole && hanName(s)) out.push(h('span', {class: 'rb ' + (s.hanRole === '次長' ? 'lead2' : 'lead1')}, s.hanRole));
+  const rs = new Set(); s.guardians.forEach(g => g.roles.forEach(r => rs.add(r)));
+  LEAD_ORDER.filter(r => rs.has(r)).forEach(r => out.push(h('span', {class: 'rb lead2'}, r)));
+  return out.length ? out : null;
+}
+function leaderRank(roles){ return Math.min(...[...roles].map(r => LEAD_ORDER.indexOf(r)).map(i => i < 0 ? 99 : i)); }
+const OUT_UNITS = ['ビーバー隊', 'ボーイ隊', 'ベンチャー隊', 'ローバー隊', '隊に入っていない'];
+function ageLine(s){
+  const a = ageOf(s.birthday);
+  return [a !== null ? a + '歳' : '', gradeOf(s)].filter(Boolean).join('・');
+}
+function fmtDate(b){ const p = parseB(b); return p ? p.y + '年' + p.m + '月' + p.d + '日' : ''; }
+
+/* ---------- 検索・並び ---------- */
+function norm(s){
+  return String(s || '').toLowerCase().replace(/[\s　]+/g, '')
+    .replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+}
+function visible(){
+  const nq = norm(state.q);
+  return state.scouts.filter(s => {
+    if (state.group && unitOf(s) !== state.group) return false;
+    if (state.kumi && s.group !== state.kumi) return false;
+    if (state.han && s.han !== state.han) return false;
+    if (!nq) return true;
+    const hay = norm([s.name, s.kana, s.group, s.kumiRole, hanName(s), s.hanRole, unitOf(s), gradeOf(s), s.outside.map(o => o.name + o.unit).join(' '), s.guardians.map(g => g.name + g.roles.join(' ')).join(' ')].join(' '));
+    return hay.includes(nq);
+  });
+}
+function siblingsOf(s){
+  const set = new Set(s.siblings);
+  for (const o of state.scouts) if (o.id !== s.id && o.siblings.includes(s.id)) set.add(o.id);
+  set.delete(s.id);
+  return [...set].map(id => state.byId.get(id)).filter(Boolean);
+}
+
+/* ---------- 共通パーツ ---------- */
+function initial(s){ return h('span', {class: 'ini'}, [...(s.name || '？')][0]); }
+function photoEl(s, cls){
+  const box = h('div', {class: 'ph' + (cls ? ' ' + cls : '')});
+  if (s.photo){
+    const img = h('img', {src: photoUrl(s.photo), alt: s.name + 'の写真', loading: 'lazy'});
+    img.addEventListener('error', () => { img.remove(); box.append(initial(s)); });
+    box.append(img);
+  } else box.append(initial(s));
+  return box;
+}
+let toastTimer = 0;
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3500);
+}
+function copyBtn(text){
+  const b = h('button', {class: 'btn small', type: 'button'}, 'コピー');
+  b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(text); b.textContent = 'コピーしました'; }
+    catch (e) { b.textContent = '番号を長押しで選択'; }
+    setTimeout(() => { b.textContent = 'コピー'; }, 2000);
+  });
+  return b;
+}
+function sec(title, ...kids){ return h('div', {class: 'sec'}, h('h3', {}, title), kids); }
+function shuffle(a){ for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+/* ---------- 一覧 ---------- */
+function chipBtn(label, on, onclick){
+  return h('button', {class: 'chip' + (on ? ' on' : ''), type: 'button', 'aria-pressed': on ? 'true' : 'false', onclick: onclick}, label);
+}
+function card(s){
+  return h('button', {class: 'card', type: 'button', onclick: () => openDetail(s.id)},
+    photoEl(s),
+    h('div', {class: 'cb'},
+      h('div', {class: 'cn'}, s.name),
+      s.kana ? h('div', {class: 'ck'}, s.kana) : null,
+      h('div', {class: 'cm'}, ageLine(s), unitOf(s) ? h('span', {class: 'tag'}, unitOf(s)) : null, s.group ? h('span', {class: 'tag'}, s.group) : null, hanName(s) ? h('span', {class: 'tag'}, hanName(s)) : null, kumiRoleBadge(s), s.guardians.some(g => g.roles.some(r => LEADER_ROLES.includes(r))) ? h('span', {class: 'tag lead'}, '保護者がリーダー') : null)));
+}
+/* 名前のリスト：1組→4組の順、同じ組の中は名前順（組が未設定なら名前順） */
+/* 組の中の順：クマ → しか → うさぎ → その他 → 大人（デンリーダーなど）。各学年の中は組長 → 次長 → 名前順 */
+function isLeft(s){ return s.guardians.some(g => g.roles.includes('退会')); }
+function inKumiRank(s){
+  const u = unitOf(s), hasRole = s.guardians.some(g => g.roles.length);
+  const i = ['クマ', 'しか', 'うさぎ'].indexOf(u);
+  if (i >= 0) return i * 10 + (s.kumiRole === '組長' ? 0 : s.kumiRole === '次長' ? 1 : 2);
+  if (u === 'ボーイ') return 30 + (HAN_ROLES.indexOf(s.hanRole) >= 0 ? HAN_ROLES.indexOf(s.hanRole) : 3);
+  if (!u && hasRole) return 100 + leaderRank(new Set(s.guardians.flatMap(g => g.roles)));
+  return 50;
+}
+function kumiRank(s){ const i = KUMI.indexOf(s.group); return i >= 0 ? i : (s.group ? KUMI.length : KUMI.length + 1); }
+function rowEl(s){
+  return h('button', {class: 'lrow', type: 'button', onclick: () => openDetail(s.id)},
+    photoEl(s, 'mini lg'),
+    h('div', {class: 'lmain'}, h('div', {class: 'cn'}, s.name, kumiRoleBadge(s)), s.kana ? h('div', {class: 'ck'}, s.kana) : null),
+    h('div', {class: 'lside'}, ageLine(s) ? h('span', {class: 'sub'}, ageLine(s)) : null, unitOf(s) ? h('span', {class: 'tag'}, unitOf(s)) : null, hanName(s) ? h('span', {class: 'tag'}, hanName(s)) : null));
+}
+function secHead(text, n){ return h('h2', {class: 'lh'}, h('span', {}, text), h('span', {class: 'lhn'}, n + '人')); }
+function listView(sorted){
+  const box = h('div', {class: 'lv'});
+  const key = x => isLeft(x) ? 'left:' : hanName(x) ? 'han:' + x.han : x.group;
+  const hasGroup = sorted.some(x => key(x));
+  if (!hasGroup){
+    box.append(h('div', {class: 'rows'}, sorted.map(rowEl)));
+  } else {
+    const vals = [...new Set(sorted.map(key))];
+    const hanKeys = state.hans.map(x => 'han:' + x.id).filter(k => vals.includes(k));
+    const order = KUMI.filter(k => vals.includes(k))
+      .concat(vals.filter(v => v && !v.startsWith('han:') && v !== 'left:' && !KUMI.includes(v)).sort((a, b) => a.localeCompare(b, 'ja')), hanKeys, vals.includes('') ? [''] : [], vals.includes('left:') ? ['left:'] : []);
+    for (const k of order){
+      const part = sorted.filter(x => key(x) === k);
+      const title = k === 'left:' ? '退会' : k.startsWith('han:') ? (state.hanById.get(k.slice(4)) || {}).name : k;
+      box.append(secHead(title || '組が未設定', part.length), h('div', {class: 'rows'}, part.map(rowEl)));
+    }
+  }
+  return box;
+}
+function renderMode(){
+  const vm = $('#vm');
+  vm.replaceChildren(...[['list', 'リスト'], ['photo', '写真']].map(m => h('button', {class: state.mode === m[0] ? 'on' : '', type: 'button',
+    'aria-pressed': state.mode === m[0] ? 'true' : 'false', onclick: () => { state.mode = m[0]; renderList(); }}, m[1])));
+}
+function renderList(){
+  const main = $('#main'), list = visible();
+  renderMode();
+  const units = UNITS.filter(g => state.scouts.some(s => unitOf(s) === g));
+  if (state.group && !units.includes(state.group)) state.group = '';
+  if (state.han && !state.hanById.has(state.han)) state.han = '';
+  const chips = $('#chips');
+  chips.replaceChildren();
+  if (state.scouts.length){
+    chips.append(chipBtn('すべて', !state.kumi && !state.group && !state.role && !state.han, () => { state.kumi = ''; state.group = ''; state.role = ''; state.han = ''; renderList(); }));
+    KUMI.forEach(k => chips.append(chipBtn(k, state.kumi === k, () => { state.role = ''; state.han = ''; state.kumi = state.kumi === k ? '' : k; renderList(); })));
+    chips.append(h('span', {class: 'sepv', 'aria-hidden': 'true'}));
+    const TAIL_ROLES = ['ボーイ隊スカウト', '団委員', '日野4団', '保護者', '退会'];
+    const roleChip = f => chips.append(chipBtn(f[0], state.role === f[0], () => { const on = state.role === f[0]; state.role = on ? '' : f[0]; state.kumi = ''; state.group = ''; state.han = ''; renderList(); }));
+    units.forEach(u => chips.append(chipBtn(u, state.group === u, () => { state.role = ''; state.han = ''; state.group = state.group === u ? '' : u; renderList(); })));
+    if (units.length) chips.append(h('span', {class: 'sepv', 'aria-hidden': 'true'}));
+    ROLE_FILTERS.filter(f => !TAIL_ROLES.includes(f[0])).forEach(roleChip);
+    chips.append(h('span', {class: 'sepv', 'aria-hidden': 'true'}));
+    TAIL_ROLES.map(n => ROLE_FILTERS.find(f => f[0] === n)).filter(Boolean).forEach(roleChip);
+    if (state.hans.length || canEdit){
+      chips.append(h('span', {class: 'sepv', 'aria-hidden': 'true'}));
+      state.hans.forEach(x => chips.append(chipBtn(x.name, state.han === x.id, () => { state.role = ''; state.kumi = ''; state.group = ''; state.han = state.han === x.id ? '' : x.id; renderList(); })));
+      if (canEdit) chips.append(h('button', {class: 'chip', type: 'button', onclick: () => openHans()}, state.hans.length ? '班の設定' : '＋ 班を作る'));
+    }
+  }
+  chips.hidden = !state.scouts.length;
+  const rf = roleFilter();
+  let ls = [];
+  if (rf){
+    const nq = norm(state.q);
+    ls = allLeaders().filter(e => [...e.roles].some(r => rf[1].includes(r)));
+    if (nq) ls = ls.filter(e => norm([e.name, e.kana, [...e.roles].join(' '), e.kids.map(k => k.name).join(' ')].join(' ')).includes(nq));
+  }
+  $('#vm').hidden = !!rf;
+  $('#cnt').textContent = rf ? ls.length + '人' : state.scouts.length ? (list.length === state.scouts.length ? state.scouts.length + '人' : list.length + ' / ' + state.scouts.length + '人') : '';
+  $('#note').hidden = !(state.slow && state.loaded && !state.error);
+  $('#note').textContent = 'データが最新でない可能性があります。通信を確認してください。';
+  $('#b-import').hidden = !(canEdit && state.scouts.length);
+  $('#b-backup').hidden = $('#backup-hint').hidden = !(canEdit && downloads && state.loaded && state.scouts.length);
+  main.replaceChildren();
+  if (state.error){
+    main.append(h('div', {class: 'empty'}, h('strong', {}, '名簿を開けません'),
+      h('span', {}, state.error === 'nodb' ? 'サインインしているか確認して、開き直してください。' : '時間をおいて開き直してください。')));
+  } else if (!state.loaded){
+    main.append(h('div', {class: 'empty'}, state.slow
+      ? h('span', {}, '名簿に接続できません。通信を確認してください。') : h('span', {}, '読み込み中…')));
+  } else if (!state.scouts.length){
+    main.append(h('div', {class: 'empty'}, h('strong', {}, canEdit ? 'まだ誰も登録されていません' : '表示できる名簿がありません'),
+      canEdit ? h('span', {}, '1人目を登録すると、名前のリストが並びます。') : h('span', {}, '名簿の作成者に、閲覧の権限を確認してもらってください。'),
+      canEdit ? h('button', {class: 'btn primary', type: 'button', onclick: () => openEdit(null)}, '＋ 1人目を追加') : null,
+      canEdit ? h('button', {class: 'btn', type: 'button', onclick: openImport}, 'Excelから取り込む') : null));
+  } else if (rf){
+    if (canEdit) main.append(h('div', {class: 'btnrow'}, h('button', {class: 'btn', type: 'button', onclick: () => openLeaderEdit(null)}, '＋ ' + rf[0] + 'を追加')));
+    main.append(ls.length ? h('div', {class: 'rows'}, ls.map(e => leaderRow(e)))
+      : h('div', {class: 'empty'}, h('span', {}, state.q ? '条件に合う人がいません。' : 'まだ登録されていません。')));
+  } else if (!list.length){
+    main.append(h('div', {class: 'empty'}, h('span', {}, '条件に合う人がいません。')));
+  } else {
+    const sorted = list.slice().sort((a, b) => (isLeft(a) ? 1 : 0) - (isLeft(b) ? 1 : 0) || kumiRank(a) - kumiRank(b) || inKumiRank(a) - inKumiRank(b));
+    main.append(state.mode === 'photo' ? h('div', {class: 'grid'}, sorted.map(card)) : listView(sorted));
+  }
+}
+
+/* ---------- シート（詳細・編集・クイズ） ---------- */
+const ov = $('#ov');
+function showOv(node, keep){
+  const top = keep ? ov.scrollTop : 0;
+  ov.replaceChildren(node); ov.hidden = false;
+  document.body.classList.add('lock');
+  ov.scrollTop = top;
+}
+function closeOv(){
+  ov.hidden = true; ov.replaceChildren();
+  document.body.classList.remove('lock');
+  state.view = null;
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !ov.hidden) closeOv(); });
+
+function openDetail(id, keep){
+  const s = state.byId.get(id);
+  if (!s){ closeOv(); return; }
+  state.view = {type: 'detail', id};
+  const sibs = siblingsOf(s);
+  const gs = s.guardians.filter(g => g.name || g.tel || g.roles.length);
+  const a = ageOf(s.birthday), gl = gradeOf(s);
+  const panel = h('div', {class: 'panel'},
+    h('div', {class: 'bar'},
+      h('button', {class: 'btn ghost', type: 'button', onclick: closeOv}, '← 一覧'),
+      canEdit ? h('button', {class: 'btn', type: 'button', onclick: () => openEdit(id)}, '編集') : null),
+    h('div', {class: 'hero'}, photoEl(s)),
+    h('h2', {class: 'nm'}, s.name),
+    s.kana ? h('div', {class: 'kn'}, s.kana) : null,
+    h('div', {class: 'tags'},
+      a !== null ? h('span', {class: 'tag'}, a + '歳') : null,
+      gl ? h('span', {class: 'tag'}, gl) : null,
+      unitOf(s) ? h('span', {class: 'tag'}, unitOf(s)) : null,
+      s.group ? h('span', {class: 'tag'}, s.group) : null,
+      hanName(s) ? h('span', {class: 'tag'}, hanName(s)) : null,
+      kumiRoleBadge(s)),
+    s.birthday ? h('div', {class: 'sub', style: 'margin-top:8px'}, '誕生日　' + fmtDate(s.birthday)) : null,
+    gs.length ? sec('役職', gs.map(g => h('div', {class: 'row'},
+      h('div', {}, g.name ? h('div', {class: 'gn'}, g.name) : null, g.rel ? h('div', {class: 'sub'}, g.rel) : null,
+        g.roles.length ? h('div', {class: 'tags', style: 'margin-top:4px'}, g.roles.map(r => h('span', {class: 'tag lead'}, r))) : null),
+      g.tel ? h('div', {class: 'tel'}, h('span', {class: 'num'}, g.tel), copyBtn(g.tel)) : null))) : null,
+    (sibs.length || s.outside.length) ? sec('兄弟姉妹',
+      sibs.length ? h('div', {class: 'chips'}, sibs.map(b => h('button', {class: 'chip', type: 'button', onclick: () => openDetail(b.id)}, photoEl(b, 'mini'), b.name))) : null,
+      s.outside.map(o => h('div', {class: 'row'}, h('div', {class: 'gn'}, o.name), h('span', {class: 'tag'}, o.unit)))) : null,
+    (state.events.length && ATT_UNITS.includes(unitOf(s))) ? attSection(s) : null,
+    s.notes ? sec('メモ', h('p', {class: 'note'}, s.notes)) : null);
+  showOv(panel, keep);
+}
+
+function openEdit(id){
+  const orig = id ? state.byId.get(id) : null;
+  state.view = {type: 'edit', id};
+  const curGrade = orig ? gradeNum(orig) : null;
+  const d = {
+    name: orig ? orig.name : '', kana: orig ? orig.kana : '', group: orig ? orig.group : '', kumiRole: orig ? orig.kumiRole : '', han: orig ? orig.han : '', hanRole: orig ? orig.hanRole : '',
+    birthday: orig ? orig.birthday : '', gradeSel: curGrade !== null && GRADE_OPTIONS.includes(curGrade) ? String(curGrade) : '',
+    siblings: orig ? [...orig.siblings] : [], outside: orig ? orig.outside.map(o => ({name: o.name, unit: o.unit})) : [], notes: orig ? orig.notes : '',
+    guardians: [{name: '', rel: '', tel: '', roles: orig ? [...new Set(orig.guardians.flatMap(g => g.roles))] : []}],
+    photo: orig ? orig.photo : null, newBlob: null, previewUrl: null, removePhoto: false
+  };
+  const emsg = h('div', {class: 'emsg', 'aria-live': 'polite'});
+  const msg = t => { emsg.textContent = t; };
+
+  function bound(obj, key, id2, label, extra){
+    const inp = h('input', Object.assign({class: 'inp', id: id2, type: 'text', value: obj[key], 'aria-label': label, placeholder: label, autocomplete: 'off'}, extra || {}));
+    inp.addEventListener('input', () => { obj[key] = inp.value; });
+    return inp;
+  }
+  function field(label, id2, key, extra){
+    const isArea = extra && extra.area;
+    const inp = h(isArea ? 'textarea' : 'input', Object.assign({class: 'inp', id: id2, value: d[key], autocomplete: 'off'}, isArea ? {} : {type: 'text'}, extra && extra.attrs || {}));
+    inp.addEventListener('input', () => { d[key] = inp.value; });
+    return {wrap: h('div', {class: 'fld'}, h('label', {for: id2}, label), inp, extra && extra.hint ? h('div', {class: 'hint'}, extra.hint) : null), inp};
+  }
+
+  /* 写真 */
+  const pbox = h('div', {class: 'pbox'});
+  async function cropAndSet(blob, errText){
+    msg('写真を読み込み中…');
+    try {
+      const src = await loadPhotoSource(blob);
+      msg('');
+      const out = await openCropper(src);
+      if (out){
+        if (d.previewUrl) URL.revokeObjectURL(d.previewUrl);
+        d.newBlob = out; d.previewUrl = URL.createObjectURL(out); d.removePhoto = false;
+        renderPhoto();
+      }
+    } catch (e) { msg(errText); }
+  }
+  function renderPhoto(){
+    const src = d.previewUrl || (!d.removePhoto && d.photo ? photoUrl(d.photo) : null);
+    const pv = h('div', {class: 'ph pv'});
+    if (src) pv.append(h('img', {src: src, alt: ''})); else pv.append(h('span', {class: 'ini'}, [...(d.name || '？')][0]));
+    const file = h('input', {type: 'file', accept: 'image/*', id: 'f-photo', class: 'sr'});
+    file.addEventListener('change', async () => {
+      const f = file.files && file.files[0]; if (!f) return;
+      await cropAndSet(f, 'この写真は読み込めませんでした。別の写真で試してください。');
+      file.value = '';
+    });
+    const hasPhoto = !!src;
+    pbox.replaceChildren(pv, h('div', {class: 'pbtns'},
+      h('label', {class: 'btn lab', for: 'f-photo'}, hasPhoto ? '写真を変える' : '写真を撮る・選ぶ'), file,
+      hasPhoto ? h('button', {class: 'btn small', type: 'button', onclick: async () => {
+        let blob0 = d.newBlob;
+        if (!blob0){
+          try { blob0 = await (await fetch(photoUrl(d.photo))).blob(); }
+          catch (e) { msg('写真を開けませんでした。もう一度試してください。'); return; }
+        }
+        await cropAndSet(blob0, '写真を開けませんでした。もう一度試してください。');
+      }}, '切り抜き・拡大') : null,
+      hasPhoto ? h('button', {class: 'btn small', type: 'button', onclick: () => {
+        if (d.previewUrl){ URL.revokeObjectURL(d.previewUrl); d.previewUrl = null; }
+        d.newBlob = null; d.removePhoto = true; renderPhoto();
+      }}, '写真を外す') : null));
+  }
+
+  /* 保護者 */
+  const gbox = h('div', {});
+  function renderGuardians(){
+    const g = d.guardians[0];
+    gbox.replaceChildren(h('div', {class: 'chips'}, ROLES.map(r => {
+      const on = g.roles.includes(r);
+      return h('button', {class: 'chip' + (on ? ' on' : ''), type: 'button', 'aria-pressed': on ? 'true' : 'false', onclick: () => {
+        const k = g.roles.indexOf(r);
+        if (k >= 0) g.roles.splice(k, 1); else g.roles.push(r);
+        renderGuardians();
+      }}, r);
+    })));
+  }
+
+  /* 兄弟 */
+  const sbox = h('div', {class: 'chips'});
+  function renderSibs(){
+    const others = state.scouts.filter(o => !orig || o.id !== orig.id);
+    sbox.replaceChildren(...(others.length ? others.map(o => {
+      const on = d.siblings.includes(o.id);
+      return h('button', {class: 'chip' + (on ? ' on' : ''), type: 'button', 'aria-pressed': on ? 'true' : 'false', onclick: () => {
+        const i = d.siblings.indexOf(o.id);
+        if (i >= 0) d.siblings.splice(i, 1); else d.siblings.push(o.id);
+        renderSibs();
+      }}, o.name);
+    }) : [h('p', {class: 'hint'}, 'ほかの子を登録すると、ここで兄弟姉妹を選べます。')]));
+  }
+
+  const fName = field('名前', 'f-name', 'name', {attrs: {placeholder: '山田 太郎'}});
+  const fKana = field('ふりがな', 'f-kana', 'kana', {attrs: {placeholder: 'やまだ たろう'}});
+  const gOpts = [''].concat(KUMI);
+  if (d.group && !gOpts.includes(d.group)) gOpts.push(d.group);
+  const gSel = h('select', {class: 'inp', id: 'f-group'}, gOpts.map(v => h('option', {value: v}, v || '（未設定）')));
+  gSel.value = d.group;
+  gSel.addEventListener('change', () => { d.group = gSel.value; });
+  const rSel = h('select', {class: 'inp', id: 'f-krole'}, [['', 'なし']].concat(KUMI_ROLES.map(r => [r, r])).map(o => h('option', {value: o[0]}, o[1])));
+  rSel.value = d.kumiRole;
+  rSel.addEventListener('change', () => { d.kumiRole = rSel.value; });
+  const hSel = h('select', {class: 'inp', id: 'f-han'}, [['', '（未設定）']].concat(state.hans.map(x => [x.id, x.name])).map(o => h('option', {value: o[0]}, o[1])));
+  hSel.value = state.hanById.has(d.han) ? d.han : '';
+  hSel.addEventListener('change', () => { d.han = hSel.value; });
+  const hrSel = h('select', {class: 'inp', id: 'f-hrole'}, [['', 'なし']].concat(HAN_ROLES.map(r => [r, r])).map(o => h('option', {value: o[0]}, o[1])));
+  hrSel.value = d.hanRole;
+  hrSel.addEventListener('change', () => { d.hanRole = hrSel.value; });
+  const fGroupWrap = h('div', {class: 'fld'}, h('label', {for: 'f-group'}, '組（1組〜4組）'), gSel,
+    h('label', {for: 'f-krole', style: 'margin-top:10px'}, '組での役割（組長・次長）'), rSel,
+    state.hans.length || d.han ? h('label', {for: 'f-han', style: 'margin-top:10px'}, '班（ボーイ隊）') : null, state.hans.length || d.han ? hSel : null,
+    state.hans.length || d.han ? h('label', {for: 'f-hrole', style: 'margin-top:10px'}, '班での役割（上級班長・班長・次長）') : null, state.hans.length || d.han ? hrSel : null,
+    h('div', {class: 'hint'}, 'うさぎ・しか・クマ・ボーイは、学年と上進の時期（1月）から自動で決まります。'));
+  const fBirth = field('誕生日', 'f-birthday', 'birthday', {attrs: {type: 'date'}, hint: '入れると年齢と学年が自動で計算され、毎年4月に学年が上がります。'});
+  const sel = h('select', {class: 'inp', id: 'f-grade'}, h('option', {value: ''}, '（選ばない）'),
+    GRADE_OPTIONS.map(n => h('option', {value: String(n)}, gradeLabel(n))));
+  sel.value = d.gradeSel;
+  sel.disabled = !!d.birthday;
+  sel.addEventListener('change', () => { d.gradeSel = sel.value; });
+  fBirth.inp.addEventListener('input', () => { sel.disabled = !!d.birthday; });
+  /* ほかの隊（ビーバー隊など）にいる兄弟姉妹 */
+  const obox = h('div', {});
+  function renderOutside(){
+    obox.replaceChildren(...d.outside.map((o, i) => h('div', {class: 'grow'},
+      h('div', {class: 'g2'}, bound(o, 'name', 'o' + i + '-name', 'お名前（例：弟 たろう）')),
+      h('div', {class: 'g2'},
+        (() => {
+          const sl = h('select', {class: 'inp', id: 'o' + i + '-unit', 'aria-label': '所属'}, OUT_UNITS.map(u => h('option', {value: u}, u)));
+          sl.value = o.unit;
+          sl.addEventListener('change', () => { o.unit = sl.value; });
+          return sl;
+        })(),
+        h('button', {class: 'btn small', type: 'button', 'aria-label': 'この兄弟姉妹を削除', onclick: () => { d.outside.splice(i, 1); renderOutside(); }}, '削除')))));
+    if (d.outside.length < 5) obox.append(h('div', {class: 'btnrow'}, h('button', {class: 'btn small', type: 'button', onclick: () => { d.outside.push({name: '', unit: 'ビーバー隊'}); renderOutside(); }}, '＋ 兄弟姉妹を追加')));
+  }
+  const fNotes = field('メモ', 'f-notes', 'notes', {area: true, attrs: {placeholder: '呼ばれたい名前、好きなこと、気をつけることなど'}});
+
+  const delBox = h('div', {class: 'sec'});
+  function renderDel(confirm){
+    delBox.replaceChildren();
+    if (!orig) return;
+    if (!confirm) delBox.append(h('button', {class: 'btn danger', type: 'button', onclick: () => renderDel(true)}, 'この子を名簿から削除'));
+    else delBox.append(
+      h('p', {class: 'note'}, '「' + orig.name + '」の情報と写真を完全に削除します。元に戻せません。'),
+      h('div', {class: 'btnrow'},
+        h('button', {class: 'btn danger', type: 'button', onclick: doDelete}, '削除する'),
+        h('button', {class: 'btn', type: 'button', onclick: () => renderDel(false)}, 'やめる')));
+  }
+  async function doDelete(){
+    try {
+      await db.collection('scouts').doc(orig.id).delete();
+      if (orig.photo && assets){ try { await assets.delete(orig.photo); } catch (e) {} }
+      closeOv(); toast('削除しました');
+    } catch (e) { msg('削除できませんでした。もう一度試してください。'); }
+  }
+
+  const saveBtn = h('button', {class: 'btn primary', type: 'button'}, '保存');
+  saveBtn.addEventListener('click', async () => {
+    const name = d.name.trim();
+    if (!name){ msg('名前を入力してください。'); fName.inp.focus(); return; }
+    if (!db){ msg('保存できません。開き直してください。'); return; }
+    saveBtn.disabled = true; msg('保存中…');
+    try {
+      let photoId = d.photo, oldPhoto = null;
+      if (d.newBlob){
+        if (!assets) throw new Error('noassets');
+        const r = await assets.upload(d.newBlob, {type: 'image/jpeg'});
+        photoId = r.id; if (orig && orig.photo) oldPhoto = orig.photo;
+      } else if (d.removePhoto){
+        photoId = null; if (orig && orig.photo) oldPhoto = orig.photo;
+      }
+      const hasB = !!parseB(d.birthday);
+      const data = {
+        name: name, kana: d.kana.trim(), group: d.group.trim(), kumiRole: KUMI_ROLES.includes(d.kumiRole) ? d.kumiRole : '',
+        han: state.hanById.has(d.han) ? d.han : '', hanRole: HAN_ROLES.includes(d.hanRole) ? d.hanRole : '',
+        birthday: hasB ? d.birthday : '',
+        gradeNum: (!hasB && d.gradeSel !== '') ? Number(d.gradeSel) : null,
+        gradeFy: (!hasB && d.gradeSel !== '') ? fyNow() : null,
+        photo: photoId || null,
+        siblings: d.siblings.filter(x => state.byId.has(x)),
+        outside: d.outside.map(o => ({name: o.name.trim(), unit: OUT_UNITS.includes(o.unit) ? o.unit : 'ビーバー隊'})).filter(o => o.name),
+        guardians: d.guardians.map(g => ({name: g.name.trim(), rel: g.rel.trim(), tel: g.tel.trim(), roles: g.roles.filter(r => ROLES.includes(r))})).filter(g => g.name || g.rel || g.tel || g.roles.length),
+        notes: d.notes.trim()
+      };
+      const ref = orig ? db.collection('scouts').doc(orig.id) : db.collection('scouts').doc();
+      await ref.set(data);
+      if (oldPhoto && assets){ try { await assets.delete(oldPhoto); } catch (e) {} }
+      if (d.previewUrl) URL.revokeObjectURL(d.previewUrl);
+      openDetail(ref.id);
+    } catch (e) {
+      saveBtn.disabled = false;
+      msg('保存できませんでした。通信を確認して、もう一度試してください。');
+    }
+  });
+
+  renderPhoto(); renderGuardians(); renderSibs(); renderOutside(); renderDel(false);
+  const panel = h('div', {class: 'panel'},
+    h('div', {class: 'bar'},
+      h('button', {class: 'btn ghost', type: 'button', onclick: () => { if (d.previewUrl) URL.revokeObjectURL(d.previewUrl); orig ? openDetail(orig.id) : closeOv(); }}, 'キャンセル'),
+      saveBtn),
+    emsg,
+    h('div', {class: 'fld'}, h('span', {class: 'lbl'}, '顔写真'), pbox),
+    fName.wrap, fKana.wrap, fBirth.wrap,
+    h('div', {class: 'fld'}, h('label', {for: 'f-grade'}, '学年（誕生日がわからないときだけ）'), sel),
+    fGroupWrap,
+    h('div', {class: 'fld'}, h('span', {class: 'lbl'}, '役職'), gbox),
+    h('datalist', {id: 'rels'}, ['父', '母', '祖父', '祖母', 'その他'].map(v => h('option', {value: v}))),
+    h('div', {class: 'fld'}, h('span', {class: 'lbl'}, '隊にいる兄弟姉妹（選ぶと、相手の画面にも出ます）'), sbox),
+    h('div', {class: 'fld'}, h('span', {class: 'lbl'}, 'ほかの隊にいる兄弟姉妹（ビーバー隊など）'), obox),
+    fNotes.wrap, delBox);
+  showOv(panel);
+}
+
+/* ---------- 写真の読み込みと切り抜き ---------- */
+/* 写真を読み込み、長辺2000pxまでに縮めたキャンバスにして返す（向きは写真の情報どおりに直す） */
+async function loadPhotoSource(blob){
+  let img = null;
+  try { img = await createImageBitmap(blob, {imageOrientation: 'from-image'}); } catch (e) {}
+  if (!img){ try { img = await createImageBitmap(blob); } catch (e) {} }
+  if (!img){
+    img = await new Promise((res, rej) => {
+      const im = new Image(), u = URL.createObjectURL(blob);
+      im.onload = () => { URL.revokeObjectURL(u); res(im); };
+      im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('img')); };
+      im.src = u;
+    });
+  }
+  const w = img.width || img.naturalWidth, hh = img.height || img.naturalHeight;
+  if (!w || !hh) throw new Error('size');
+  const sc = Math.min(1, 2000 / Math.max(w, hh));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * sc)); c.height = Math.max(1, Math.round(hh * sc));
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  if (img.close) img.close();
+  return c;
+}
+
+/* 正方形の枠に合わせて、ドラッグで位置、ピンチ・スライダー・ホイールで拡大。決定すると720px四方のJPEGを返す */
+function openCropper(source){
+  return new Promise(resolve => {
+    let src = source, zoom = 1, dx = 0, dy = 0, slider = null;
+    const V = Math.max(220, Math.min(360, window.innerWidth - 32));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const base = () => Math.max(V / src.width, V / src.height);
+    const scale = () => base() * zoom;
+    const clamp = () => {
+      const s = scale();
+      dx = Math.min(0, Math.max(V - src.width * s, dx));
+      dy = Math.min(0, Math.max(V - src.height * s, dy));
+    };
+    const center = () => { const s = scale(); dx = (V - src.width * s) / 2; dy = (V - src.height * s) / 2; };
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(V * dpr); cv.height = Math.round(V * dpr);
+    cv.style.cssText = 'width:' + V + 'px;height:' + V + 'px;display:block';
+    const ctx = cv.getContext('2d');
+    function draw(){
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, V, V);
+      const s = scale();
+      ctx.drawImage(src, dx, dy, src.width * s, src.height * s);
+    }
+    function zoomAt(nz, px, py){
+      nz = Math.min(5, Math.max(1, nz));
+      const s0 = scale(), s1 = base() * nz;
+      dx = px - (px - dx) * s1 / s0; dy = py - (py - dy) * s1 / s0;
+      zoom = nz; clamp();
+      if (slider) slider.value = String(Math.round(zoom * 100));
+      draw();
+    }
+    function close(val){
+      wrap.remove();
+      resolve(val);
+    }
+    function finish(){
+      const out = document.createElement('canvas');
+      out.width = 720; out.height = 720;
+      const x = out.getContext('2d');
+      x.fillStyle = '#ffffff'; x.fillRect(0, 0, 720, 720);
+      const k = 720 / V, s = scale();
+      x.drawImage(src, dx * k, dy * k, src.width * s * k, src.height * s * k);
+      out.toBlob(b => close(b), 'image/jpeg', 0.85);
+    }
+
+    const vp = h('div', {class: 'cvp', tabindex: '0', role: 'img', 'aria-label': '写真の位置と大きさを合わせるエリア。矢印キーで動かし、プラスとマイナスで拡大できます',
+      style: 'width:' + V + 'px;height:' + V + 'px'}, cv, h('div', {class: 'cguide'}));
+    const ptrs = new Map();
+    let last = null;
+    vp.addEventListener('pointerdown', e => {
+      try { vp.setPointerCapture(e.pointerId); } catch (err) {}
+      ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+      last = null;
+      e.preventDefault();
+    });
+    vp.addEventListener('pointermove', e => {
+      if (!ptrs.has(e.pointerId)) return;
+      const prev = ptrs.get(e.pointerId), cur = {x: e.clientX, y: e.clientY};
+      ptrs.set(e.pointerId, cur);
+      if (ptrs.size === 1){
+        dx += cur.x - prev.x; dy += cur.y - prev.y;
+        clamp(); draw();
+      } else if (ptrs.size === 2){
+        const r = vp.getBoundingClientRect();
+        const pts = [...ptrs.values()];
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        const mx = (pts[0].x + pts[1].x) / 2 - r.left, my = (pts[0].y + pts[1].y) / 2 - r.top;
+        if (last && last.dist > 0){
+          dx += mx - last.mx; dy += my - last.my;
+          zoomAt(zoom * dist / last.dist, mx, my);
+        }
+        last = {dist: dist, mx: mx, my: my};
+      }
+    });
+    const up = e => { ptrs.delete(e.pointerId); last = null; };
+    vp.addEventListener('pointerup', up);
+    vp.addEventListener('pointercancel', up);
+    vp.addEventListener('wheel', e => {
+      e.preventDefault();
+      const r = vp.getBoundingClientRect();
+      zoomAt(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX - r.left, e.clientY - r.top);
+    }, {passive: false});
+
+    slider = h('input', {type: 'range', id: 'crop-zoom', class: 'czoom', min: '100', max: '500', step: '1', value: '100'});
+    slider.addEventListener('input', () => zoomAt(+slider.value / 100, V / 2, V / 2));
+    const rot = h('button', {class: 'btn', type: 'button', onclick: () => {
+      const c = document.createElement('canvas');
+      c.width = src.height; c.height = src.width;
+      const x = c.getContext('2d');
+      x.translate(c.width, 0); x.rotate(Math.PI / 2); x.drawImage(src, 0, 0);
+      src = c; zoom = 1; slider.value = '100';
+      center(); draw();
+    }}, '90°回転');
+    const wrap = h('div', {class: 'crop', role: 'dialog', 'aria-modal': 'true', 'aria-label': '写真の切り抜き'},
+      h('div', {class: 'cbar'},
+        h('button', {class: 'btn ghost', type: 'button', onclick: () => close(null)}, 'キャンセル'),
+        h('button', {class: 'btn primary', type: 'button', onclick: finish}, 'この範囲で使う')),
+      h('div', {class: 'cbody'},
+        h('p', {class: 'hint', style: 'text-align:center;margin:0'}, '指で動かして位置を合わせ、2本指かスライダーで拡大します。丸い枠の中が、リストの小さな写真になります。'),
+        vp,
+        h('label', {class: 'czl', for: 'crop-zoom'}, '拡大', slider),
+        rot));
+    wrap.addEventListener('keydown', e => {
+      if (e.key === 'Escape'){ e.stopPropagation(); close(null); return; }
+      if (e.target !== vp) return;
+      const step = 12;
+      if (e.key === 'ArrowLeft'){ dx += step; }
+      else if (e.key === 'ArrowRight'){ dx -= step; }
+      else if (e.key === 'ArrowUp'){ dy += step; }
+      else if (e.key === 'ArrowDown'){ dy -= step; }
+      else if (e.key === '+' || e.key === '='){ zoomAt(zoom * 1.1, V / 2, V / 2); e.preventDefault(); return; }
+      else if (e.key === '-'){ zoomAt(zoom / 1.1, V / 2, V / 2); e.preventDefault(); return; }
+      else return;
+      e.preventDefault(); clamp(); draw();
+    });
+    document.body.append(wrap);
+    center(); draw();
+    try { vp.focus({preventScroll: true}); } catch (e) {}
+  });
+}
+
+/* ---------- 顔クイズ ---------- */
+function openQuiz(){
+  const pool = visible().filter(s => s.photo);
+  if (!pool.length){ toast('顔写真つきの人がいません。写真を登録してから試してください。'); return; }
+  const qz = {ids: shuffle(pool.map(s => s.id)), i: 0, rev: false};
+  state.view = {type: 'quiz'};
+  renderQuiz(qz);
+}
+function renderQuiz(qz){
+  while (qz.i < qz.ids.length && !state.byId.get(qz.ids[qz.i])) qz.i++;
+  const n = qz.ids.length;
+  const bar = h('div', {class: 'bar'},
+    h('button', {class: 'btn ghost', type: 'button', onclick: closeOv}, '← 終了'),
+    h('span', {class: 'sub'}, Math.min(qz.i + 1, n) + ' / ' + n));
+  let body;
+  if (qz.i >= n){
+    body = h('div', {class: 'quiz'}, h('h2', {class: 'nm'}, 'ひと通り終わりました'),
+      h('button', {class: 'btn primary big', type: 'button', onclick: () => { qz.ids = shuffle(qz.ids); qz.i = 0; qz.rev = false; renderQuiz(qz); }}, 'もう一度'),
+      h('button', {class: 'btn big', type: 'button', onclick: closeOv}, '閉じる'));
+  } else {
+    const s = state.byId.get(qz.ids[qz.i]);
+    const sibs = siblingsOf(s).map(b => b.name).concat(s.outside.map(o => o.name + '（' + o.unit + '）'));
+    const gn = s.guardians.map(g => g.name).filter(Boolean);
+    body = h('div', {class: 'quiz'}, h('div', {class: 'hero'}, photoEl(s)));
+    if (!qz.rev){
+      body.append(h('p', {class: 'sub'}, 'この子の名前は？ 思い出してから確認しましょう。'),
+        h('button', {class: 'btn primary big', type: 'button', onclick: () => { qz.rev = true; renderQuiz(qz); }}, '名前を見る'));
+    } else {
+      body.append(h('div', {}, h('h2', {class: 'nm', style: 'margin-top:0'}, s.name), s.kana ? h('div', {class: 'kn'}, s.kana) : null,
+        h('div', {class: 'tags', style: 'justify-content:center'}, ageLine(s) ? h('span', {class: 'tag'}, ageLine(s)) : null, unitOf(s) ? h('span', {class: 'tag'}, unitOf(s)) : null, s.group ? h('span', {class: 'tag'}, s.group) : null, kumiRoleBadge(s))),
+        gn.length ? h('p', {class: 'sub'}, '保護者：' + gn.join('、')) : null,
+        sibs.length ? h('p', {class: 'sub'}, '兄弟姉妹：' + sibs.join('、')) : null,
+        h('button', {class: 'btn primary big', type: 'button', onclick: () => { qz.i++; qz.rev = false; renderQuiz(qz); }}, '次へ'),
+        h('button', {class: 'btn', type: 'button', onclick: () => openDetail(s.id)}, '詳しく見る'));
+    }
+  }
+  showOv(h('div', {class: 'panel'}, bar, body));
+}
+
+/* ---------- Excelから取り込み（ファイルは端末内で読み取る） ---------- */
+function loadXlsx(){
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    s.onload = () => window.XLSX ? res(window.XLSX) : rej(new Error('xlsx'));
+    s.onerror = () => rej(new Error('load'));
+    document.head.append(s);
+  });
+}
+const IMP_FIELDS = [
+  {key: 'name', label: '名前（氏名）', re: /氏名|名前|なまえ/, ex: /保護者|親|緊急|ふりがな|フリガナ|ﾌﾘｶﾞﾅ|よみ|読み/},
+  {key: 'name2', label: '名（姓と名が別の列のときだけ）', re: null, ex: null},
+  {key: 'kana', label: 'ふりがな', re: /ふりがな|フリガナ|ﾌﾘｶﾞﾅ|よみ|読み/, ex: /保護者|親/},
+  {key: 'birthday', label: '誕生日', re: /生年月日|誕生/, ex: /保護者|親/},
+  {key: 'grade', label: '学年（誕生日がないときだけ使う）', re: /学年/, ex: /保護者|親/},
+  {key: 'group', label: '組（1組〜4組）', re: /班|組/, ex: /保護者|親/},
+  {key: 'gname', label: '保護者の名前', re: /保護者|親/, ex: /電話|TEL|携帯|連絡先|住所/i},
+  {key: 'gtel', label: '保護者の電話番号', re: /電話|TEL|ＴＥＬ|携帯|連絡先/i, ex: null}
+];
+function cellStr(v){
+  if (v == null || v instanceof Date) return '';
+  return String(v).replace(/[\s　]+/g, ' ').trim();
+}
+function colLetter(i){
+  let s = '', n = i + 1;
+  while (n > 0){ const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+function isoDate(y, m, d){
+  if (m < 1 || m > 12 || d < 1 || d > 31 || y < 1900 || y > 2100) return '';
+  return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
+function toBirthday(v){
+  if (v === '' || v == null) return '';
+  if (typeof v === 'number'){
+    if (v > 3000 && v < 80000){
+      const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000);
+      return isoDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+    }
+    return '';
+  }
+  const s = String(v).trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  let m = /(\d{4})\s*[\/.\-年]\s*(\d{1,2})\s*[\/.\-月]\s*(\d{1,2})/.exec(s);
+  if (m) return isoDate(+m[1], +m[2], +m[3]);
+  m = /([RHS令平昭])[和成]?\s*(\d{1,2}|元)\s*[.\/年]\s*(\d{1,2})\s*[.\/月]\s*(\d{1,2})/.exec(s);
+  if (m){
+    const base = {R: 2018, '令': 2018, H: 1988, '平': 1988, S: 1925, '昭': 1925}[m[1]];
+    return isoDate(base + (m[2] === '元' ? 1 : +m[2]), +m[3], +m[4]);
+  }
+  return '';
+}
+function gradeFromText(t){
+  const s = String(t || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).trim();
+  if (/年長/.test(s)) return 0;
+  if (/年中/.test(s)) return -1;
+  if (/年少/.test(s)) return -2;
+  let m = /中[学]?\s*([1-3])/.exec(s); if (m) return 6 + +m[1];
+  m = /高[校]?\s*([1-3])/.exec(s); if (m) return 9 + +m[1];
+  m = /小[学]?\s*([1-6])/.exec(s) || /^([1-6])\s*年/.exec(s); if (m) return +m[1];
+  return null;
+}
+
+const IMP_OPTS = [
+  ['', '（使わない）'], ['name', '名前（氏名）'], ['name2', '名（姓と名が別の列のとき）'], ['kana', 'ふりがな'],
+  ['birthday', '誕生日'], ['grade', '学年'], ['group', '組（1組〜4組）'], ['gname', '保護者の名前'], ['gtel', '保護者の電話番号']
+];
+const HEAD_KEY = /氏名|名前|ふりがな|フリガナ|ﾌﾘｶﾞﾅ|学年|生年月日|誕生|保護者|電話|班/;
+function colIndex(letters){
+  let n = 0;
+  for (const ch of letters.toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n - 1;
+}
+function cellName(r, c){ return colLetter(c) + (r + 1); }
+/* 「A4:A12」「B12からC25まで」「A4セルからA12セルまで」などを読み取る */
+function parseRange(text){
+  const t = String(text || '').normalize('NFKC').replace(/セル/g, '').replace(/から|まで|[~〜ー\-—–]/g, ':').replace(/\s+/g, '');
+  const parts = t.split(':').filter(Boolean);
+  if (!parts.length || parts.length > 2) return null;
+  const pts = [];
+  for (const p of parts){
+    const m = /^([A-Za-z]{1,3})(\d{1,5})$/.exec(p);
+    if (!m) return null;
+    pts.push({r: +m[2] - 1, c: colIndex(m[1])});
+  }
+  if (pts.length === 1) pts.push(pts[0]);
+  if (pts.some(p => p.r < 0 || p.c < 0)) return null;
+  return {r1: Math.min(pts[0].r, pts[1].r), c1: Math.min(pts[0].c, pts[1].c), r2: Math.max(pts[0].r, pts[1].r), c2: Math.max(pts[0].c, pts[1].c)};
+}
+function rangeText(g){
+  return (g.r1 === g.r2 && g.c1 === g.c2) ? cellName(g.r1, g.c1) : cellName(g.r1, g.c1) + ':' + cellName(g.r2, g.c2);
+}
+function serialText(v){
+  const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000);
+  return d.getUTCFullYear() + '/' + (d.getUTCMonth() + 1) + '/' + d.getUTCDate();
+}
+/* シートを、セルの位置（A1, B2…）どおりの表にする。raw は計算用、disp は表示用 */
+function sheetGrid(X, ws){
+  const out = {raw: [], disp: [], rows: 0, cols: 0};
+  if (!ws || !ws['!ref']) return out;
+  const rg = X.utils.decode_range(ws['!ref']);
+  out.rows = Math.min(rg.e.r + 1, 1500);
+  out.cols = Math.min(rg.e.c + 1, 60);
+  for (let r = 0; r < out.rows; r++){
+    const rr = [], dd = [];
+    for (let c = 0; c < out.cols; c++){
+      const cell = ws[X.utils.encode_cell({r: r, c: c})];
+      if (!cell || cell.v == null || cell.v === ''){ rr.push(''); dd.push(''); continue; }
+      rr.push(cell.v);
+      let isDate = false;
+      try { isDate = cell.t === 'n' && !!cell.z && X.SSF.is_date(cell.z); } catch (e) {}
+      const d = isDate ? serialText(cell.v) : (cell.w != null ? String(cell.w) : String(cell.v));
+      dd.push(d.replace(/[\s　]+/g, ' ').trim());
+    }
+    out.raw.push(rr); out.disp.push(dd);
+  }
+  return out;
+}
+
+function openImport(){
+  state.view = {type: 'import'};
+  const im = {wb: null, sheet: '', g: null, range: null, anchor: null, hasHead: false, headTouched: false,
+    colMap: {}, mapKey: '', parsed: [], picked: new Set(), link: true, shown: 0};
+  let X = null, painted = null;
+  const tds = [];
+  const emsg = h('div', {class: 'emsg', 'aria-live': 'polite'});
+  const msg = t => { emsg.textContent = t; };
+  const fileName = h('span', {class: 'sub'});
+  const setupBox = h('div', {}), mapBox = h('div', {}), listBox = h('div', {});
+  const runBtn = h('button', {class: 'btn primary', type: 'button', disabled: true}, '取り込む');
+  const linkCb = h('input', {type: 'checkbox', id: 'imp-link', checked: true});
+  linkCb.addEventListener('change', () => { im.link = linkCb.checked; });
+  const cntEl = h('h3', {});
+
+  /* ----- 表のプレビュー（タップで範囲を選ぶ） ----- */
+  const rangeInp = h('input', {class: 'inp', id: 'imp-range', type: 'text', placeholder: '例：B12:C25', autocomplete: 'off', autocapitalize: 'characters'});
+  const rangeHint = h('p', {class: 'hint'}, '表のセルを2回タップすると、始まりと終わりが決まります。または範囲を直接入力します（例：A4:A12、B12からC25まで）。');
+  const tbody = h('tbody', {});
+  const thead = h('thead', {});
+  const tbl = h('table', {class: 'xt'}, thead, tbody);
+  const moreBtn = h('button', {class: 'btn small', type: 'button', hidden: true}, 'さらに下の行を表示');
+  const headCb = h('input', {type: 'checkbox', id: 'imp-hc'});
+  const previewBox = h('div', {hidden: true},
+    h('div', {class: 'fld'}, h('label', {for: 'imp-range'}, '取り込む範囲（名簿の部分）'), rangeInp, rangeHint),
+    h('div', {class: 'xwrap'}, tbl),
+    h('div', {class: 'btnrow'}, moreBtn),
+    h('label', {class: 'ck-row', for: 'imp-hc'}, headCb, h('div', {}, '範囲の1行目は見出し（「氏名」「学年」など）')));
+
+  function addRows(n){
+    const g = im.g, to = Math.min(g.rows, im.shown + n);
+    for (let r = im.shown; r < to; r++){
+      const tr = h('tr', {}, h('th', {class: 'rn'}, String(r + 1)));
+      const row = [];
+      for (let c = 0; c < g.cols; c++){
+        const td = h('td', {'data-r': String(r), 'data-c': String(c)}, g.disp[r][c]);
+        row.push(td); tr.append(td);
+      }
+      tds.push(row); tbody.append(tr);
+    }
+    im.shown = to;
+    moreBtn.hidden = im.shown >= g.rows;
+    paint();
+  }
+  function ensureRows(upTo){ if (upTo > im.shown) addRows(upTo - im.shown); }
+  function paint(){
+    if (painted){
+      for (let r = painted.r1; r <= painted.r2 && r < tds.length; r++)
+        for (let c = painted.c1; c <= painted.c2; c++){ const td = tds[r][c]; if (td) td.classList.remove('sel', 'anc'); }
+    }
+    const g = im.range || (im.anchor ? {r1: im.anchor.r, c1: im.anchor.c, r2: im.anchor.r, c2: im.anchor.c} : null);
+    painted = g;
+    if (!g) return;
+    for (let r = g.r1; r <= g.r2 && r < tds.length; r++)
+      for (let c = g.c1; c <= g.c2; c++){
+        const td = tds[r][c];
+        if (!td) continue;
+        td.classList.add('sel');
+        if (!im.range) td.classList.add('anc');
+      }
+  }
+  function buildPreview(){
+    tds.length = 0; painted = null; im.shown = 0;
+    tbody.replaceChildren();
+    const g = im.g;
+    thead.replaceChildren(h('tr', {}, h('th', {class: 'rn'}, ''), Array.from({length: g.cols}, (_, c) => h('th', {}, colLetter(c)))));
+    addRows(60);
+  }
+  moreBtn.addEventListener('click', () => addRows(100));
+  tbl.addEventListener('click', e => {
+    const td = e.target.closest ? e.target.closest('td') : null;
+    if (!td) return;
+    const r = +td.getAttribute('data-r'), c = +td.getAttribute('data-c');
+    if (!im.anchor){
+      im.anchor = {r: r, c: c}; im.range = null;
+      rangeInp.value = cellName(r, c);
+      clearDerived();
+      paint();
+      msg('終わりのセルをタップしてください。');
+    } else {
+      const a = im.anchor;
+      msg('');
+      setRange({r1: Math.min(a.r, r), c1: Math.min(a.c, c), r2: Math.max(a.r, r), c2: Math.max(a.c, c)});
+    }
+  });
+  rangeInp.addEventListener('change', () => {
+    const t = rangeInp.value.trim();
+    if (!t){ im.anchor = null; setRange(null); msg(''); return; }
+    const g = parseRange(t);
+    if (!g){ msg('範囲は「A4:C12」のように入力してください。'); return; }
+    msg('');
+    ensureRows(Math.min(im.g.rows, g.r1 + 40));
+    setRange(g);
+    try { if (tds[g.r1] && tds[g.r1][g.c1]) tds[g.r1][g.c1].scrollIntoView({block: 'nearest', inline: 'nearest'}); } catch (e) {}
+  });
+  headCb.addEventListener('change', () => {
+    im.headTouched = true; im.hasHead = headCb.checked;
+    if (im.range) applyRange();
+  });
+
+  /* ----- 範囲 → 列の判定 → 一覧 ----- */
+  function looksHeader(g){
+    for (let c = g.c1; c <= g.c2; c++) if (HEAD_KEY.test(cellStr(im.g.raw[g.r1][c]))) return true;
+    return false;
+  }
+  function autoRange(){
+    const g = im.g;
+    for (let r = 0; r < Math.min(g.rows, 40); r++){
+      const hits = g.raw[r].filter(v => HEAD_KEY.test(cellStr(v))).length;
+      if (hits < 2) continue;
+      let c1 = -1, c2 = -1;
+      g.raw[r].forEach((v, c) => { if (cellStr(v)){ if (c1 < 0) c1 = c; c2 = c; } });
+      c2 = Math.min(c2, c1 + 11);
+      let last = r, gap = 0;
+      for (let q = r + 1; q < g.rows && gap < 2; q++){
+        let any = false;
+        for (let c = c1; c <= c2; c++) if (cellStr(g.raw[q][c])){ any = true; break; }
+        if (any){ last = q; gap = 0; } else gap++;
+      }
+      return {r1: r, c1: c1, r2: last, c2: c2};
+    }
+    return null;
+  }
+  function guessCols(){
+    const g = im.range, map = {}, used = new Set(), start = g.r1 + (im.hasHead ? 1 : 0);
+    const cols = [];
+    for (let c = g.c1; c <= g.c2; c++) cols.push(c);
+    if (im.hasHead){
+      IMP_FIELDS.forEach(f => {
+        if (!f.re) return;
+        for (const c of cols){
+          if (map[c]) continue;
+          const t = cellStr(im.g.raw[g.r1][c]);
+          if (t && f.re.test(t) && !(f.ex && f.ex.test(t))){ map[c] = f.key; used.add(f.key); break; }
+        }
+      });
+    }
+    const vals = c => {
+      const out = [];
+      for (let r = start; r <= g.r2; r++){ const v = im.g.raw[r] ? im.g.raw[r][c] : ''; if (cellStr(v)) out.push(v); }
+      return out;
+    };
+    const share = (c, test) => { const v = vals(c); return v.length ? v.filter(test).length / v.length : 0; };
+    const tests = [
+      ['birthday', x => { const b = toBirthday(x); return b !== '' && +b.slice(0, 4) >= 1950; }],
+      ['gtel', x => /^0?[\d\-()\s]{9,13}$/.test(cellStr(x).normalize('NFKC'))],
+      ['grade', x => gradeFromText(cellStr(x)) !== null],
+      ['kana', x => /^[ぁ-ゖァ-ヺー・\s]+$/.test(cellStr(x))],
+      ['name', x => { const t = cellStr(x); return t.length >= 1 && t.length <= 12 && !/^[\d\s\-]+$/.test(t); }]
+    ];
+    for (const [key, test] of tests){
+      if (used.has(key)) continue;
+      for (const c of cols){
+        if (map[c]) continue;
+        if (share(c, test) >= 0.6){ map[c] = key; used.add(key); break; }
+      }
+    }
+    im.colMap = map;
+  }
+  function colOf(key){
+    for (const k of Object.keys(im.colMap)) if (im.colMap[k] === key) return +k;
+    return -1;
+  }
+  function parseRows(){
+    const g = im.range;
+    if (!g) return [];
+    const cn = colOf('name');
+    if (cn < 0) return [];
+    const fy = fyNow(), raw = im.g.raw, out = [];
+    const cn2 = colOf('name2'), ck = colOf('kana'), cb = colOf('birthday'), cg = colOf('grade'),
+      cgr = colOf('group'), cgn = colOf('gname'), cgt = colOf('gtel');
+    const get = (r, c) => (c >= 0 && raw[r]) ? raw[r][c] : '';
+    for (let r = g.r1 + (im.hasHead ? 1 : 0); r <= g.r2 && out.length < 500; r++){
+      const name = [cellStr(get(r, cn)), cellStr(get(r, cn2))].filter(Boolean).join(' ');
+      if (!name) continue;
+      const birthday = toBirthday(get(r, cb));
+      const gn = birthday ? null : gradeFromText(cellStr(get(r, cg)));
+      let tel = cellStr(get(r, cgt)).normalize('NFKC');
+      if (/^[1-9]\d{9}$/.test(tel)) tel = '0' + tel;
+      out.push({name: name, kana: cellStr(get(r, ck)), birthday: birthday, gradeNum: gn, gradeFy: gn === null ? null : fy,
+        group: normKumi(cellStr(get(r, cgr))), gname: cellStr(get(r, cgn)), gtel: tel,
+        adult: (ageOf(birthday) !== null && ageOf(birthday) >= 19), row: r + 1});
+    }
+    return out;
+  }
+  function updateCount(){
+    cntEl.textContent = '取り込む人（' + im.picked.size + ' / ' + im.parsed.length + '人）';
+    runBtn.disabled = !im.picked.size;
+  }
+  function renderListBox(){
+    listBox.replaceChildren();
+    runBtn.disabled = true;
+    if (!im.wb) return;
+    if (!im.range){ listBox.append(h('p', {class: 'hint'}, '上の表で、名簿の範囲を選んでください。')); return; }
+    if (colOf('name') < 0){ listBox.append(h('p', {class: 'hint'}, '「名前」にする列を、上の「各列の内容」で選んでください。')); return; }
+    if (!im.parsed.length){ listBox.append(h('p', {class: 'hint'}, '取り込める行が見つかりません。範囲と、見出しのチェックを確認してください。')); return; }
+    listBox.append(h('div', {class: 'sec'}, cntEl,
+      h('div', {class: 'btnrow'},
+        h('button', {class: 'btn small', type: 'button', onclick: () => { im.parsed.forEach((r, i) => { if (!r.dup) im.picked.add(i); }); renderListBox(); }}, 'すべて選ぶ'),
+        h('button', {class: 'btn small', type: 'button', onclick: () => { im.picked.clear(); renderListBox(); }}, 'すべて外す')),
+      im.parsed.map((r, i) => {
+        const cb = h('input', {type: 'checkbox', id: 'imp-r' + i, checked: im.picked.has(i)});
+        cb.addEventListener('change', () => { if (cb.checked) im.picked.add(i); else im.picked.delete(i); updateCount(); });
+        return h('label', {class: 'ck-row', for: 'imp-r' + i}, cb,
+          h('div', {style: 'min-width:0;flex:1'}, h('div', {class: 'gn'}, r.name),
+            h('div', {class: 'sub'}, [ageLine(r), r.gname, r.row + '行目'].filter(Boolean).join('・'))),
+          r.dup ? h('span', {class: 'tag'}, '登録済み') : (r.adult ? h('span', {class: 'tag'}, '大人') : null));
+      }),
+      h('label', {class: 'ck-row', for: 'imp-link'}, linkCb, h('div', {}, '同じ保護者名の子を、兄弟として結びつける'))));
+    updateCount();
+  }
+  function refresh(){
+    im.parsed = parseRows();
+    const have = new Set(state.scouts.map(s => norm(s.name)));
+    im.parsed.forEach(r => { r.dup = have.has(norm(r.name)); });
+    im.picked = new Set();
+    im.parsed.forEach((r, i) => { if (!r.dup && !r.adult) im.picked.add(i); });
+    renderListBox();
+  }
+  function clearDerived(){
+    im.parsed = []; im.picked = new Set();
+    mapBox.replaceChildren();
+    renderListBox();
+  }
+  function setCol(c, key){
+    if (key) for (const k of Object.keys(im.colMap)) if (im.colMap[k] === key) im.colMap[k] = '';
+    im.colMap[c] = key;
+    renderCols();
+    refresh();
+  }
+  function renderCols(){
+    mapBox.replaceChildren();
+    const g = im.range;
+    if (!g) return;
+    const start = g.r1 + (im.hasHead ? 1 : 0);
+    mapBox.append(h('div', {class: 'lbl', style: 'margin-top:20px'}, '各列の内容'),
+      h('p', {class: 'hint'}, '自動で当てはめました。違う列だけ選び直してください。'));
+    for (let c = g.c1; c <= g.c2; c++){
+      const samples = [];
+      for (let r = start; r <= g.r2 && samples.length < 2; r++){ const v = im.g.disp[r] ? im.g.disp[r][c] : ''; if (v) samples.push(v.length > 12 ? v.slice(0, 12) + '…' : v); }
+      const head = im.hasHead ? cellStr(im.g.raw[g.r1][c]) : '';
+      const id = 'imp-c' + c;
+      const sl = h('select', {class: 'inp', id: id}, IMP_OPTS.map(o => h('option', {value: o[0]}, o[1])));
+      sl.value = im.colMap[c] || '';
+      sl.addEventListener('change', () => setCol(c, sl.value));
+      mapBox.append(h('div', {class: 'fld'},
+        h('label', {for: id}, colLetter(c) + '列' + (head ? '「' + head + '」' : '') + '　' + (samples.length ? '例：' + samples.join('、') : '（空）')), sl));
+    }
+  }
+  function applyRange(){
+    const g = im.range;
+    const key = g.c1 + ':' + g.c2 + ':' + im.hasHead;
+    if (key !== im.mapKey){ im.mapKey = key; guessCols(); }
+    renderCols();
+    refresh();
+  }
+  function setRange(g){
+    im.anchor = null;
+    if (g && g.c2 - g.c1 + 1 > 12){
+      msg('列は12列以内で選んでください。');
+      g = null;
+    }
+    im.range = g;
+    rangeInp.value = g ? rangeText(g) : '';
+    paint();
+    if (!g){ clearDerived(); return; }
+    if (!im.headTouched) im.hasHead = looksHeader(g) && g.r2 > g.r1;
+    headCb.checked = im.hasHead;
+    applyRange();
+  }
+
+  /* ----- ファイル・シート ----- */
+  function loadSheet(name){
+    im.sheet = name; im.g = sheetGrid(X, im.wb.Sheets[name]);
+    im.range = null; im.anchor = null; im.headTouched = false; im.hasHead = false; im.mapKey = ''; im.colMap = {};
+    headCb.checked = false;
+    if (!im.g.rows){
+      tds.length = 0; tbody.replaceChildren(); thead.replaceChildren(); moreBtn.hidden = true;
+      rangeHint.textContent = 'このシートは空です。別のシートを選んでください。';
+      setRange(null);
+      return;
+    }
+    buildPreview();
+    const a = autoRange();
+    rangeHint.textContent = a
+      ? '見出しの行から自動で範囲を当てはめました。違う場合は、表のセルを2回タップするか、範囲を直接入力してください（例：A4:A12）。'
+      : '表のセルを2回タップすると、始まりと終わりが決まります。または範囲を直接入力します（例：A4:A12、B12からC25まで）。';
+    setRange(a);
+  }
+  function renderSetup(){
+    const sel = h('select', {class: 'inp', id: 'imp-sheet'}, im.wb.SheetNames.map(n => h('option', {value: n}, n)));
+    sel.value = im.sheet;
+    sel.addEventListener('change', () => loadSheet(sel.value));
+    setupBox.replaceChildren(h('div', {class: 'fld'}, h('label', {for: 'imp-sheet'}, 'シート'), sel));
+  }
+  const file = h('input', {type: 'file', accept: '.xlsx,.xls', id: 'imp-file', class: 'sr'});
+  file.addEventListener('change', async () => {
+    const f = file.files && file.files[0];
+    if (!f) return;
+    msg('読み込み中…');
+    try {
+      X = await loadXlsx();
+      im.wb = X.read(await f.arrayBuffer(), {type: 'array'});
+      fileName.textContent = f.name;
+      previewBox.hidden = false;
+      im.sheet = im.wb.SheetNames.find(n => /メンバー|名簿|隊員|参加/.test(n)) || im.wb.SheetNames[0];
+      renderSetup();
+      loadSheet(im.sheet);
+      msg('');
+    } catch (e) {
+      msg('このファイルは読み込めませんでした。.xlsx か .xls のファイルを選んでください。');
+    }
+  });
+
+  runBtn.addEventListener('click', async () => {
+    const rows = im.parsed.filter((r, i) => im.picked.has(i));
+    if (!rows.length) return;
+    if (!db){ msg('保存できません。開き直してください。'); return; }
+    runBtn.disabled = true;
+    const refs = rows.map(() => db.collection('scouts').doc());
+    const sib = rows.map(() => []);
+    if (im.link){
+      const groups = new Map();
+      rows.forEach((r, i) => {
+        const k = norm(r.gname);
+        if (!k) return;
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(i);
+      });
+      groups.forEach(ix => { if (ix.length > 1) ix.forEach(i => { sib[i] = ix.filter(j => j !== i).map(j => refs[j].id); }); });
+    }
+    let done = 0;
+    try {
+      for (let i = 0; i < rows.length; i++){
+        const r = rows[i];
+        await refs[i].set({
+          name: r.name, kana: r.kana, group: r.group, kumiRole: '', han: '', hanRole: '', birthday: r.birthday, gradeNum: r.gradeNum, gradeFy: r.gradeFy,
+          photo: null, siblings: sib[i], outside: [],
+          guardians: (r.gname || r.gtel) ? [{name: r.gname, rel: '', tel: r.gtel, roles: []}] : [],
+          notes: ''
+        });
+        done++;
+        msg(done + ' / ' + rows.length + '人を取り込み中…');
+      }
+      closeOv();
+      toast(done + '人を取り込みました。写真はカードごとに追加できます。');
+    } catch (e) {
+      msg(done + '人まで取り込みました。通信を確認して、もう一度試してください。登録済みの人は自動で外れます。');
+      refresh();
+    }
+  });
+
+  showOv(h('div', {class: 'panel wide'},
+    h('div', {class: 'bar'}, h('button', {class: 'btn ghost', type: 'button', onclick: closeOv}, 'キャンセル'), runBtn),
+    h('h2', {class: 'nm', style: 'margin-top:8px'}, 'Excelから取り込み'),
+    h('p', {class: 'hint'}, 'ファイルはこの端末の中で読み取り、名簿に登録する内容だけが保存されます。写真は取り込めないので、あとでカードごとに追加してください。'),
+    emsg,
+    h('div', {class: 'btnrow'}, h('label', {class: 'btn lab', for: 'imp-file'}, 'Excelファイルを選ぶ'), file, fileName),
+    setupBox, previewBox, mapBox, listBox));
+  renderListBox();
+}
+
+/* ---------- リーダー（保護者とは別に登録できる。お子さんが紐づく場合は子供の名前を出す） ---------- */
+function toLeader(d){
+  const x = d.data() || {};
+  const str = v => typeof v === 'string' ? v : '';
+  return {id: d.id, name: str(x.name), kana: str(x.kana), tel: str(x.tel), notes: str(x.notes),
+    roles: Array.isArray(x.roles) ? x.roles.filter(r => ROLES.includes(r)) : [],
+    kids: Array.isArray(x.kids) ? x.kids.filter(v => typeof v === 'string') : []};
+}
+/* 保護者の役職と、リーダーとして登録した人を、同じ名前でひとつにまとめる */
+function allLeaders(){
+  const map = new Map();
+  const ensure = (name, key) => {
+    if (!map.has(key)) map.set(key, {key: key, name: name, kana: '', roles: new Set(), kids: [], tel: '', notes: '', docId: null});
+    return map.get(key);
+  };
+  for (const s of state.scouts) for (const g of s.guardians){
+    if (!g.roles.length) continue;
+    const e = g.name ? ensure(g.name, norm(g.name)) : ensure('', '\u0000' + s.id + ':' + s.guardians.indexOf(g));
+    g.roles.forEach(r => e.roles.add(r));
+    if (!e.kids.includes(s)) e.kids.push(s);
+    if (!e.tel && g.tel) e.tel = g.tel;
+  }
+  for (const l of state.leaders){
+    if (!l.name) continue;
+    const e = ensure(l.name, norm(l.name));
+    e.docId = l.id; e.name = l.name; e.kana = l.kana; e.notes = l.notes;
+    l.roles.forEach(r => e.roles.add(r));
+    if (l.tel) e.tel = l.tel;
+    l.kids.forEach(id => { const k = state.byId.get(id); if (k && !e.kids.includes(k)) e.kids.push(k); });
+  }
+  const arr = [...map.values()];
+  const key = e => e.kana || e.name;
+  arr.forEach(e => e.kids.sort((a, b) => (a.kana || a.name).localeCompare(b.kana || b.name, 'ja')));
+  return arr.sort((a, b) => leaderRank(a.roles) - leaderRank(b.roles) || key(a).localeCompare(key(b), 'ja'));
+}
+function leaderRow(e, from){
+  return h('div', {class: 'lrow static'},
+    e.name ? h('div', {class: 'ph mini lg'}, h('span', {class: 'ini'}, [...e.name][0])) : null,
+    h('div', {class: 'lmain'},
+      e.name ? h('div', {class: 'cn'}, e.name) : null,
+      e.kana ? h('div', {class: 'ck'}, e.kana) : null,
+      h('div', {class: 'tags', style: 'margin-top:' + (e.name ? '4' : '0') + 'px'}, LEAD_ORDER.filter(r => e.roles.has(r)).map(r => h('span', {class: 'tag lead'}, r))),
+      e.tel ? h('div', {class: 'tel', style: 'justify-content:flex-start;margin-top:6px'}, h('span', {class: 'num'}, e.tel), copyBtn(e.tel)) : null,
+      e.kids.length ? h('div', {class: 'chips', style: 'margin-top:8px'}, e.kids.map(k => h('button', {class: 'chip', type: 'button', onclick: () => openDetail(k.id)}, photoEl(k, 'mini'), k.name))) : null,
+      e.notes ? h('p', {class: 'note sub'}, e.notes) : null),
+    (canEdit && e.docId) ? h('button', {class: 'btn small', type: 'button', onclick: () => openLeaderEdit(e.docId, from)}, '編集') : null);
+}
+function leaveLeaderEdit(from){ if (from === 'leaders') openLeaders(); else closeOv(); }
+
+function openLeaderEdit(id, from){
+  const orig = id ? state.leaderById.get(id) : null;
+  state.view = {type: 'ledit', id: id};
+  const rf = roleFilter();
+  const d = {name: orig ? orig.name : '', kana: orig ? orig.kana : '', tel: orig ? orig.tel : '', notes: orig ? orig.notes : '',
+    roles: orig ? [...orig.roles] : (rf ? [rf[1][0]] : []), kids: orig ? orig.kids.filter(k => state.byId.has(k)) : []};
+  const emsg = h('div', {class: 'emsg', 'aria-live': 'polite'});
+  const msg = t => { emsg.textContent = t; };
+  function field(label, id2, key, extra){
+    const isArea = extra && extra.area;
+    const inp = h(isArea ? 'textarea' : 'input', Object.assign({class: 'inp', id: id2, value: d[key], autocomplete: 'off'}, isArea ? {} : {type: 'text'}, (extra && extra.attrs) || {}));
+    inp.addEventListener('input', () => { d[key] = inp.value; });
+    return {wrap: h('div', {class: 'fld'}, h('label', {for: id2}, label), inp), inp: inp};
+  }
+  const fName = field('名前', 'l-name', 'name', {attrs: {placeholder: '近藤 花子'}});
+  const fKana = field('ふりがな', 'l-kana', 'kana', {attrs: {placeholder: 'こんどう はなこ'}});
+  const fTel = field('電話番号', 'l-tel', 'tel', {attrs: {type: 'tel', inputmode: 'tel'}});
+  const fNotes = field('メモ', 'l-notes', 'notes', {area: true});
+  const rbox = h('div', {class: 'chips'});
+  function renderRoles(){
+    rbox.replaceChildren(...ROLES.map(r => {
+      const on = d.roles.includes(r);
+      return h('button', {class: 'chip' + (on ? ' on' : ''), type: 'button', 'aria-pressed': on ? 'true' : 'false', onclick: () => {
+        const i = d.roles.indexOf(r);
+        if (i >= 0) d.roles.splice(i, 1); else d.roles.push(r);
+        renderRoles();
+      }}, r);
+    }));
+  }
+  const kbox = h('div', {class: 'chips', style: 'max-height:240px;overflow-y:auto'});
+  function renderKids(){
+    kbox.replaceChildren(...(state.scouts.length ? state.scouts.map(s => {
+      const on = d.kids.includes(s.id);
+      return h('button', {class: 'chip' + (on ? ' on' : ''), type: 'button', 'aria-pressed': on ? 'true' : 'false', onclick: () => {
+        const i = d.kids.indexOf(s.id);
+        if (i >= 0) d.kids.splice(i, 1); else d.kids.push(s.id);
+        renderKids();
+      }}, s.name);
+    }) : [h('p', {class: 'hint'}, 'スカウトを登録すると、ここで選べます。')]));
+  }
+  const delBox = h('div', {class: 'sec'});
+  function renderDel(confirm){
+    delBox.replaceChildren();
+    if (!orig) return;
+    if (!confirm) delBox.append(h('button', {class: 'btn danger', type: 'button', onclick: () => renderDel(true)}, 'このリーダーを削除'));
+    else delBox.append(h('p', {class: 'note'}, '「' + orig.name + '」を名簿から削除します。保護者として登録した情報は消えません。'),
+      h('div', {class: 'btnrow'},
+        h('button', {class: 'btn danger', type: 'button', onclick: async () => {
+          try { await db.collection('leaders').doc(orig.id).delete(); leaveLeaderEdit(from); toast('削除しました'); }
+          catch (e) { msg('削除できませんでした。もう一度試してください。'); }
+        }}, '削除する'),
+        h('button', {class: 'btn', type: 'button', onclick: () => renderDel(false)}, 'やめる')));
+  }
+  const saveBtn = h('button', {class: 'btn primary', type: 'button'}, '保存');
+  saveBtn.addEventListener('click', async () => {
+    const name = d.name.trim();
+    if (!name){ msg('名前を入力してください。'); fName.inp.focus(); return; }
+    if (!d.roles.length){ msg('役職を1つ以上選んでください。'); return; }
+    if (!db){ msg('保存できません。開き直してください。'); return; }
+    saveBtn.disabled = true; msg('保存中…');
+    try {
+      const ref = orig ? db.collection('leaders').doc(orig.id) : db.collection('leaders').doc();
+      await ref.set({name: name, kana: d.kana.trim(), tel: d.tel.trim(), notes: d.notes.trim(),
+        roles: d.roles.filter(r => ROLES.includes(r)), kids: d.kids.filter(k => state.byId.has(k))});
+      leaveLeaderEdit(from); toast('保存しました');
+    } catch (e) {
+      saveBtn.disabled = false;
+      msg('保存できませんでした。通信を確認して、もう一度試してください。');
+    }
+  });
+  renderRoles(); renderKids(); renderDel(false);
+  showOv(h('div', {class: 'panel'},
+    h('div', {class: 'bar'}, h('button', {class: 'btn ghost', type: 'button', onclick: () => leaveLeaderEdit(from)}, 'キャンセル'), saveBtn),
+    h('h2', {class: 'nm', style: 'margin-top:8px'}, orig ? 'リーダーを編集' : 'リーダーを追加'),
+    emsg, fName.wrap, fKana.wrap,
+    h('div', {class: 'fld'}, h('span', {class: 'lbl'}, '役職（兼務は複数選べます）'), rbox),
+    fTel.wrap,
+    h('div', {class: 'fld'}, h('span', {class: 'lbl'}, 'お子さん（隊にいる場合だけ選びます）'), kbox),
+    fNotes.wrap, delBox));
+}
+
+function openLeaders(keep){
+  state.view = {type: 'leaders'};
+  const people = allLeaders();
+  showOv(h('div', {class: 'panel'},
+    h('div', {class: 'bar'},
+      h('button', {class: 'btn ghost', type: 'button', onclick: closeOv}, '← 一覧'),
+      canEdit ? h('button', {class: 'btn', type: 'button', onclick: () => openLeaderEdit(null, 'leaders')}, '＋ 追加') : null),
+    h('h2', {class: 'nm', style: 'margin-top:8px'}, 'リーダー・団委員・保護者'),
+    people.length ? h('div', {class: 'rows'}, people.map(e => leaderRow(e, 'leaders')))
+      : h('div', {class: 'empty'}, h('span', {}, 'まだ登録されていません。「＋ 追加」から、リーダーを登録できます。'))), keep);
+}
+
+/* ---------- 出欠（カブ隊のスカウトとカブ隊リーダーだけ。欠席・遅刻・早退を入力し、書かれていない人は出席） ---------- */
+const STATUS = ['出席', '欠席', '遅刻', '早退'];
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+const ATT_UNITS = ['クマ', 'しか', 'うさぎ'];
+const ATT_LEADER_ROLES = ['カブ隊長', 'カブ隊副長', 'カブ隊デンリーダー'];
+const GORDER = KUMI.concat(['組未設定', '隊長・副長']);
+const A = {tab: 'days', evId: null, pid: null, from: null, filter: '', period: 'fy', adding: false, dirty: false, delId: false};
+let attQueue = Promise.resolve();
+let canAtt = false;
+function pad2(n){ return String(n).padStart(2, '0'); }
+function todayIso(){ const t = new Date(); return t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate()); }
+function dateLabel(iso, withYear){
+  const p = parseB(iso); if (!p) return iso || '日付なし';
+  return (withYear ? p.y + '年' : '') + p.m + '月' + p.d + '日（' + WD[new Date(p.y, p.m - 1, p.d).getDay()] + '）';
+}
+function strOf(v){ return typeof v === 'string' ? v : ''; }
+function toEvent(d){
+  const x = d.data() || {}, marks = {};
+  if (x.marks && typeof x.marks === 'object') for (const k of Object.keys(x.marks)){
+    const v = x.marks[k];
+    if (v && typeof v === 'object' && STATUS.includes(v.s)) marks[k] = {s: v.s, note: strOf(v.note), name: strOf(v.name), kumi: strOf(v.kumi), kind: v.kind === 'leader' ? 'leader' : 'scout'};
+  }
+  return {id: d.id, date: strOf(x.date), title: strOf(x.title), marks: marks};
+}
+function eventsSorted(list){ return list.slice().sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0); }
+function groupOfMark(m){ return KUMI.includes(m.kumi) ? m.kumi : (m.kind === 'leader' ? '隊長・副長' : '組未設定'); }
+function stTag(s){ return h('span', {class: 'st ' + (s === '欠席' ? 'abs' : 'oth')}, s); }
+function evSummary(ev){
+  const out = {abs: 0, late: 0, early: 0, byGroup: new Map()};
+  for (const k of Object.keys(ev.marks)){
+    const m = ev.marks[k]; if (m.s === '出席') continue;
+    if (m.s === '欠席') out.abs++; else if (m.s === '遅刻') out.late++; else out.early++;
+    const g = groupOfMark(m);
+    out.byGroup.set(g, (out.byGroup.get(g) || 0) + 1);
+  }
+  return out;
+}
+function sumText(sm){
+  const parts = [];
+  if (sm.abs) parts.push('欠席' + sm.abs + '名');
+  if (sm.late) parts.push('遅刻' + sm.late + '名');
+  if (sm.early) parts.push('早退' + sm.early + '名');
+  return parts.join('・');
+}
+/* 出欠をとる人：クマ・しか・うさぎのスカウト（退会は除く）と、カブ隊長・カブ隊副長・カブ隊デンリーダー。
+   名簿では、リーダーも1人ずつの記録（役職つき）として登録されている。デンリーダーは自分の組（den）の最後に並べる */
+function attPeople(){
+  const sc = [], ld = [];
+  state.scouts.forEach(s => {
+    const rs = new Set(s.guardians.flatMap(g => g.roles));
+    if (rs.has('退会')) return;
+    if (ATT_UNITS.includes(unitOf(s))){ sc.push(s); return; }
+    const cub = ATT_LEADER_ROLES.filter(r => rs.has(r));
+    if (cub.length) ld.push({s: s, cub: cub});
+  });
+  const scouts = sc.sort((a, b) => kumiRank(a) - kumiRank(b) || inKumiRank(a) - inKumiRank(b))
+    .map(s => ({key: s.id, kind: 'scout', name: s.name, kumi: s.group, scout: s}));
+  const leaders = ld.sort((a, b) => leaderRank(new Set(a.cub)) - leaderRank(new Set(b.cub)) || (a.s.kana || a.s.name).localeCompare(b.s.kana || b.s.name, 'ja'))
+    .map(e => {
+      const top = e.cub.includes('カブ隊長') || e.cub.includes('カブ隊副長');
+      const den = (!top && KUMI.includes(e.s.group)) ? e.s.group : '';
+      return {key: e.s.id, kind: 'leader', name: e.s.name, kumi: den, den: den, roles: e.cub, scout: e.s};
+    });
+  return {scouts: scouts, leaders: leaders, all: scouts.concat(leaders)};
+}
+/* 1組〜4組：スカウトの後ろにその組のデンリーダー。その下に隊長・副長 */
+function attGroups(people, filter){
+  const out = [];
+  if (filter !== '隊長・副長'){
+    for (const k of KUMI.concat([''])){
+      if (filter && (filter === '組未設定' ? k !== '' : k !== filter)) continue;
+      const part = people.scouts.filter(s => KUMI.includes(k) ? s.kumi === k : !KUMI.includes(s.kumi));
+      const dens = k ? people.leaders.filter(l => l.den === k) : [];
+      const list = part.concat(dens);
+      if (list.length) out.push({title: k || '組未設定', list: list});
+    }
+  }
+  if (!filter || filter === '隊長・副長'){
+    const top = people.leaders.filter(l => !l.den);
+    if (top.length) out.push({title: '隊長・副長', list: top});
+  }
+  return out;
+}
+function personStats(key, period){
+  const t = todayIso(), a = fyNow() + '-04-01', b = (fyNow() + 1) + '-03-31';
+  const evs = state.events.filter(e => e.date && e.date <= t && (period === 'all' || (e.date >= a && e.date <= b)));
+  const st = {held: evs.length, abs: 0, late: 0, early: 0, recs: []};
+  for (const e of evs){
+    const m = e.marks[key]; if (!m || m.s === '出席') continue;
+    st.recs.push({ev: e, m: m});
+    if (m.s === '欠席') st.abs++; else if (m.s === '遅刻') st.late++; else st.early++;
+  }
+  return st;
+}
+function attSection(s){
+  const st = personStats(s.id, 'fy');
+  return sec('出欠（今年度）', h('div', {class: 'row'},
+    h('div', {},
+      h('div', {class: 'gn'}, st.held ? st.held + '回中、出席' + (st.held - st.abs) + '回' : 'まだ活動日の記録がありません'),
+      (st.abs || st.late || st.early) ? h('div', {class: 'sub'}, '欠席' + st.abs + '・遅刻' + st.late + '・早退' + st.early) : null),
+    h('button', {class: 'btn small', type: 'button', onclick: () => openAtt({pid: s.id, from: 'detail'})}, '記録を見る')));
+}
+function avatar(p){ return photoEl(p.scout, 'mini lg'); }
+function saveEvent(ev, patch){
+  Object.assign(ev, patch);
+  attQueue = attQueue.then(() => db.collection('events').doc(ev.id).update(patch))
+    .catch(() => { toast('保存できませんでした。通信を確認して、もう一度試してください。'); });
+  return attQueue;
+}
+function saveMark(ev, p, s, note){
+  const mark = {s: s, note: note, name: p.name, kumi: p.kumi || '', kind: p.kind};
+  ev.marks[p.key] = mark;
+  attQueue = attQueue.then(() => db.collection('events').doc(ev.id).update({marks: {[p.key]: mark}}))
+    .catch(() => { toast('保存できませんでした。通信を確認して、もう一度試してください。'); });
+  return attQueue;
+}
+function openAtt(o){
+  Object.assign(A, {tab: 'days', evId: null, pid: null, from: null, filter: '', adding: false, delId: false}, o || {});
+  renderAtt();
+}
+function refreshAtt(){
+  if (!state.view || state.view.type !== 'att') return;
+  const a = document.activeElement;
+  if (a && ov.contains(a) && a.tagName === 'INPUT'){ A.dirty = true; return; }
+  renderAtt(true);
+}
+ov.addEventListener('focusout', () => {
+  setTimeout(() => {
+    const a = document.activeElement;
+    if (A.dirty && state.view && state.view.type === 'att' && !(a && ov.contains(a) && a.tagName === 'INPUT')) renderAtt(true);
+  }, 60);
+});
+function renderAtt(keep){
+  state.view = {type: 'att'}; A.dirty = false;
+  const ev = A.evId ? state.evById.get(A.evId) : null;
+  if (A.evId && !ev) A.evId = null;
+  let nodes;
+  if (ev) nodes = eventView(ev);
+  else if (A.pid && attPeople().all.some(p => p.key === A.pid)) nodes = personView();
+  else { A.pid = null; nodes = A.tab === 'people' ? peopleView() : daysView(); }
+  showOv(h('div', {class: 'panel'}, nodes), keep);
+}
+function attTabs(){
+  return h('div', {class: 'seg', role: 'group', 'aria-label': '表示の切り替え', style: 'margin-top:12px'},
+    [['days', '活動日ごと'], ['people', '人ごと']].map(t => h('button', {type: 'button', class: A.tab === t[0] ? 'on' : '', 'aria-pressed': A.tab === t[0] ? 'true' : 'false',
+      onclick: () => { A.tab = t[0]; A.filter = ''; renderAtt(); }}, t[1])));
+}
+function periodSeg(){
+  return h('div', {class: 'seg', role: 'group', 'aria-label': '集計の期間', style: 'margin-top:12px'},
+    [['fy', '今年度（4月〜）'], ['all', 'すべて']].map(t => h('button', {type: 'button', class: A.period === t[0] ? 'on' : '', 'aria-pressed': A.period === t[0] ? 'true' : 'false',
+      onclick: () => { A.period = t[0]; renderAtt(true); }}, t[1])));
+}
+function attChips(people){
+  const items = [['', 'すべて']].concat(KUMI.map(k => [k, k]));
+  if (people.scouts.some(s => !KUMI.includes(s.kumi))) items.push(['組未設定', '組未設定']);
+  if (people.leaders.some(l => !l.den)) items.push(['隊長・副長', '隊長・副長']);
+  return h('div', {class: 'chips scroll', style: 'margin-top:12px'}, items.map(it => chipBtn(it[1], A.filter === it[0], () => { A.filter = it[0]; renderAtt(true); })));
+}
+function topBar(){
+  return h('div', {class: 'bar'},
+    h('button', {class: 'btn ghost', type: 'button', onclick: closeOv}, '← 名簿'),
+    canAtt ? h('button', {class: 'btn', type: 'button', onclick: () => { A.tab = 'days'; A.adding = !A.adding; renderAtt(); }}, '＋ 活動日') : null);
+}
+function addForm(){
+  const dIn = h('input', {class: 'inp', id: 'ev-new-date', type: 'date', value: todayIso(), 'aria-label': '活動日'});
+  const tIn = h('input', {class: 'inp', id: 'ev-new-title', type: 'text', placeholder: '活動名（任意：月例活動など）', autocomplete: 'off', 'aria-label': '活動名'});
+  const go = h('button', {class: 'btn primary', type: 'button'}, '追加して出欠を入力');
+  go.addEventListener('click', async () => {
+    const d = dIn.value;
+    if (!parseB(d)){ toast('日付を選んでください。'); return; }
+    const ex = state.events.find(e => e.date === d);
+    if (ex){ A.adding = false; A.evId = ex.id; renderAtt(); toast('この日の活動日はすでにあります。'); return; }
+    if (!db){ toast('保存できません。開き直してください。'); return; }
+    go.disabled = true;
+    try {
+      const ref = db.collection('events').doc();
+      const ev = {id: ref.id, date: d, title: tIn.value.trim(), marks: {}};
+      await ref.set({date: ev.date, title: ev.title, marks: {}});
+      state.events = eventsSorted(state.events.concat(ev));
+      state.evById = new Map(state.events.map(e => [e.id, e]));
+      A.adding = false; A.evId = ev.id; renderAtt();
+    } catch (e) { go.disabled = false; toast('追加できませんでした。通信を確認して、もう一度試してください。'); }
+  });
+  return h('div', {class: 'sec'}, h('h3', {}, '活動日を追加'),
+    h('div', {class: 'fld', style: 'margin-top:0'}, h('label', {for: 'ev-new-date'}, '日付'), dIn),
+    h('div', {class: 'fld'}, h('label', {for: 'ev-new-title'}, '活動名'), tIn),
+    h('div', {class: 'btnrow'}, go));
+}
+function daysView(){
+  const t = todayIso();
+  const rows = state.events.map(ev => {
+    const sm = evSummary(ev), txt = sumText(sm);
+    return h('button', {class: 'lrow', type: 'button', onclick: () => { A.evId = ev.id; renderAtt(); }},
+      h('div', {class: 'lmain'},
+        h('div', {class: 'cn'}, dateLabel(ev.date, true), ev.date === t ? h('span', {class: 'rb lead1'}, '今日') : (ev.date > t ? h('span', {class: 'rb lead2'}, '予定') : null)),
+        ev.title ? h('div', {class: 'ck'}, ev.title) : null,
+        sm.byGroup.size ? h('div', {class: 'tags', style: 'margin-top:6px'}, [...sm.byGroup].sort((a, b) => GORDER.indexOf(a[0]) - GORDER.indexOf(b[0])).map(e => h('span', {class: 'tag'}, e[0] + ' ' + e[1] + '名'))) : null),
+      h('div', {class: 'lside'}, h('span', {class: 'sub'}, txt || (ev.date > t ? '連絡なし' : '欠席なし'))));
+  });
+  return [topBar(), h('h2', {class: 'nm', style: 'margin-top:8px'}, '出欠'), attTabs(), A.adding && canAtt ? addForm() : null,
+    rows.length ? h('div', {class: 'rows', style: 'margin-top:8px'}, rows)
+      : h('div', {class: 'empty'}, h('strong', {}, 'まだ活動日がありません'), h('span', {}, canAtt ? '「＋ 活動日」で日付を追加すると、その日の出欠を入力できます。' : '活動日が追加されると、ここに並びます。'))];
+}
+function peopleView(){
+  const people = attPeople();
+  const groups = attGroups(people, A.filter);
+  const nodes = [topBar(), h('h2', {class: 'nm', style: 'margin-top:8px'}, '出欠'), attTabs(), periodSeg(), attChips(people),
+    h('p', {class: 'hint', style: 'margin-top:10px'}, '活動日は、今日までの分だけ回数に数えます。遅刻・早退は出席に含めます。')];
+  if (!groups.length) nodes.push(h('div', {class: 'empty'}, h('span', {}, '対象の人がいません。')));
+  groups.forEach(gr => {
+    nodes.push(secHead(gr.title, gr.list.length), h('div', {class: 'rows'}, gr.list.map(p => {
+      const st = personStats(p.key, A.period);
+      return h('button', {class: 'lrow', type: 'button', onclick: () => { A.pid = p.key; A.from = null; renderAtt(); }},
+        avatar(p), h('div', {class: 'lmain'}, h('div', {class: 'cn'}, p.name), p.kind === 'leader' ? h('div', {class: 'ck'}, p.roles.join('・')) : null),
+        h('div', {class: 'lside'},
+          h('span', {class: 'sub pst'}, st.held ? '出席 ' + (st.held - st.abs) + '/' + st.held + '回' : '記録なし'),
+          (st.abs || st.late || st.early) ? h('span', {class: 'sub pst'}, '欠席' + st.abs + '・遅刻' + st.late + '・早退' + st.early) : null));
+    })));
+  });
+  return nodes;
+}
+function personView(){
+  const p = attPeople().all.find(x => x.key === A.pid);
+  const st = personStats(p.key, A.period);
+  const back = () => {
+    if (A.from === 'detail'){ const id = A.pid; A.pid = null; A.from = null; openDetail(id); }
+    else { A.pid = null; renderAtt(true); }
+  };
+  return [
+    h('div', {class: 'bar'}, h('button', {class: 'btn ghost', type: 'button', onclick: back}, '← 戻る')),
+    h('div', {class: 'ahead', style: 'margin-top:8px'}, avatar(p), h('div', {style: 'min-width:0'}, h('h2', {class: 'nm', style: 'margin:0'}, p.name), p.kumi ? h('div', {class: 'sub'}, p.kumi) : null)),
+    periodSeg(),
+    h('div', {class: 'asum'}, st.held ? st.held + '回中、出席' + (st.held - st.abs) + '回' : '活動日の記録がありません'),
+    h('div', {class: 'sub'}, '欠席' + st.abs + '・遅刻' + st.late + '・早退' + st.early),
+    h('div', {class: 'sec'}, h('h3', {}, '欠席・遅刻・早退の記録'),
+      st.recs.length ? st.recs.map(r => h('div', {class: 'srow'},
+        h('div', {style: 'min-width:0'}, h('div', {class: 'gn'}, dateLabel(r.ev.date, true)), (r.ev.title || r.m.note) ? h('div', {class: 'sub'}, [r.ev.title, r.m.note].filter(Boolean).join('　')) : null),
+        stTag(r.m.s))) : h('p', {class: 'hint'}, '記録はありません。'))
+  ];
+}
+function markRow(ev, p, people){
+  const m = ev.marks[p.key], cur = m ? m.s : '出席';
+  const hints = [];
+  if (p.kind === 'scout'){
+    const leadKeys = new Set(people.leaders.map(l => l.key));
+    const absSibs = siblingsOf(p.scout).filter(b => ev.marks[b.id] && ev.marks[b.id].s === '欠席');
+    const lead = absSibs.filter(b => leadKeys.has(b.id)).map(b => b.name);
+    if (lead.length) hints.push('保護者のリーダーが欠席：' + lead.join('、'));
+    const sibs = absSibs.filter(b => !leadKeys.has(b.id)).map(b => b.name);
+    if (sibs.length) hints.push('兄弟が欠席：' + sibs.join('、'));
+  }
+  const seg = h('div', {class: 'as', role: 'group', 'aria-label': p.name + 'の出欠'}, STATUS.map(s => h('button', {type: 'button', class: (cur === s ? 'on ' : '') + (s === '欠席' ? 'abs' : ''), 'aria-pressed': cur === s ? 'true' : 'false',
+    onclick: () => { if (cur === s) return; saveMark(ev, p, s, s === '出席' ? '' : (m ? m.note : '')); renderAtt(true); }}, s)));
+  const row = h('div', {class: 'arow'},
+    h('div', {class: 'ahead'}, avatar(p), h('div', {style: 'min-width:0'},
+      h('div', {class: 'cn'}, p.name, p.kind === 'scout' ? kumiRoleBadge(p.scout) : p.roles.map(r => h('span', {class: 'rb lead2'}, r))),
+      hints.map(x => h('div', {class: 'hintw'}, x)))),
+    seg);
+  if (cur !== '出席'){
+    const ni = h('input', {class: 'inp', id: 'n-' + p.key, type: 'text', value: m ? m.note : '', placeholder: '理由・メモ（任意）', autocomplete: 'off', 'aria-label': p.name + 'のメモ', style: 'margin-top:8px'});
+    ni.addEventListener('change', () => { saveMark(ev, p, cur, ni.value.trim()); });
+    row.append(ni);
+  }
+  return row;
+}
+function eventView(ev){
+  const people = attPeople(), byKey = new Map(people.all.map(p => [p.key, p]));
+  const sm = evSummary(ev), t = todayIso();
+  const grp = new Map();
+  Object.keys(ev.marks).forEach(k => {
+    const m = ev.marks[k]; if (m.s === '出席') return;
+    const g = groupOfMark(m);
+    if (!grp.has(g)) grp.set(g, []);
+    grp.get(g).push({k: k, m: m, p: byKey.get(k)});
+  });
+  const rank = {'欠席': 0, '遅刻': 1, '早退': 2};
+  const notes = [];
+  people.leaders.forEach(l => {
+    const m = ev.marks[l.key];
+    if (!m || m.s !== '欠席') return;
+    const kids = siblingsOf(l.scout).filter(c => ATT_UNITS.includes(unitOf(c)) && !(ev.marks[c.id] && ev.marks[c.id].s === '欠席'));
+    if (kids.length) notes.push(l.name + 'リーダーが欠席です。お子さん（' + kids.map(c => c.name).join('、') + '）は出席の扱いになっています。');
+  });
+  const nodes = [
+    h('div', {class: 'bar'}, h('button', {class: 'btn ghost', type: 'button', onclick: () => { A.evId = null; A.delId = false; renderAtt(); }}, '← 出欠')),
+    h('h2', {class: 'nm', style: 'margin-top:8px'}, dateLabel(ev.date, true), ev.date === t ? h('span', {class: 'rb lead1'}, '今日') : (ev.date > t ? h('span', {class: 'rb lead2'}, '予定') : null)),
+    ev.title ? h('div', {class: 'kn'}, ev.title) : null,
+    h('div', {class: 'asum'}, sumText(sm) || (ev.date > t ? 'まだ連絡はありません' : '欠席・遅刻・早退はありません'))
+  ];
+  if (notes.length) nodes.push(h('div', {class: 'chk', role: 'note'}, h('strong', {}, '確認してください'), notes.map(n => h('span', {}, n))));
+  GORDER.filter(g => grp.has(g)).forEach(g => {
+    const items = grp.get(g).sort((a, b) => rank[a.m.s] - rank[b.m.s] || (a.p ? a.p.name : a.m.name).localeCompare(b.p ? b.p.name : b.m.name, 'ja'));
+    nodes.push(secHead(g, items.length), h('div', {class: 'rows'}, items.map(it => {
+      const name = it.p ? it.p.name : (it.m.name || '（名簿にいない人）');
+      const sibs = (it.p && it.p.kind === 'scout') ? siblingsOf(it.p.scout).filter(b => ev.marks[b.id] && ev.marks[b.id].s === '欠席').map(b => b.name) : [];
+      const kidsOf = (it.p && it.p.kind === 'leader') ? siblingsOf(it.p.scout).filter(c => ATT_UNITS.includes(unitOf(c))) : [];
+      const kidsTxt = kidsOf.length ? 'お子さん：' + kidsOf.map(c => c.name).join('、') : '';
+      return h('div', {class: 'srow'},
+        h('div', {style: 'min-width:0'}, h('div', {class: 'gn'}, name),
+          (it.p && it.p.kind === 'leader') ? h('div', {class: 'sub'}, it.p.roles.join('・')) : null,
+          it.m.note ? h('div', {class: 'sub'}, it.m.note) : null,
+          kidsTxt ? h('div', {class: 'sub'}, kidsTxt) : null,
+          sibs.length ? h('div', {class: 'hintw'}, '兄弟も欠席：' + sibs.join('、')) : null),
+        stTag(it.m.s));
+    })));
+  });
+  if (canAtt){
+    const groups = attGroups(people, A.filter);
+    nodes.push(h('div', {class: 'sec'}, h('h3', {}, '出欠を入力'),
+      h('p', {class: 'hint'}, '休む人だけ選びます。何も選ばない人は出席です。事前の連絡も、当日や後日の入力も同じ画面でできます。'), attChips(people)));
+    if (!groups.length) nodes.push(h('div', {class: 'empty'}, h('span', {}, '対象の人がいません。')));
+    groups.forEach(gr => {
+      nodes.push(secHead(gr.title, gr.list.length), h('div', {}, gr.list.map(p => markRow(ev, p, people))));
+    });
+    const dIn = h('input', {class: 'inp', id: 'ev-date', type: 'date', value: ev.date, 'aria-label': '活動日'});
+    dIn.addEventListener('change', () => { if (parseB(dIn.value)) saveEvent(ev, {date: dIn.value}); });
+    const tIn = h('input', {class: 'inp', id: 'ev-title', type: 'text', value: ev.title, placeholder: '活動名（任意）', autocomplete: 'off', 'aria-label': '活動名'});
+    tIn.addEventListener('change', () => { saveEvent(ev, {title: tIn.value.trim()}); });
+    const del = h('div', {class: 'btnrow'});
+    if (!A.delId) del.append(h('button', {class: 'btn danger', type: 'button', onclick: () => { A.delId = true; renderAtt(true); }}, 'この活動日を削除'));
+    else del.append(h('p', {class: 'note'}, dateLabel(ev.date, true) + 'の出欠の記録をすべて削除します。元に戻せません。'),
+      h('button', {class: 'btn danger', type: 'button', onclick: async () => {
+        try { await db.collection('events').doc(ev.id).delete(); A.evId = null; A.delId = false; renderAtt(); toast('削除しました'); }
+        catch (e) { toast('削除できませんでした。もう一度試してください。'); }
+      }}, '削除する'),
+      h('button', {class: 'btn', type: 'button', onclick: () => { A.delId = false; renderAtt(true); }}, 'やめる'));
+    nodes.push(h('div', {class: 'sec'}, h('h3', {}, '活動日の情報'),
+      h('div', {class: 'fld', style: 'margin-top:0'}, h('label', {for: 'ev-date'}, '日付'), dIn),
+      h('div', {class: 'fld'}, h('label', {for: 'ev-title'}, '活動名'), tIn), del));
+  }
+  return nodes;
+}
+
+/* ---------- 班の設定（ボーイ隊。班名は班替えのたびに変えられる） ---------- */
+function openHans(keep){
+  state.view = {type: 'hans'};
+  const rows = state.hans.map(x => {
+    const inp = h('input', {class: 'inp', type: 'text', value: x.name, autocomplete: 'off', 'aria-label': '班の名前'});
+    inp.addEventListener('change', async () => {
+      const v = inp.value.trim();
+      if (!v){ inp.value = x.name; return; }
+      try { await db.collection('hans').doc(x.id).set({name: v, order: x.order}); toast('変更しました'); } catch (e) { toast('変更できませんでした'); inp.value = x.name; }
+    });
+    const n = state.scouts.filter(sc => sc.han === x.id).length;
+    const del = h('button', {class: 'btn small', type: 'button', onclick: async () => {
+      if (del.dataset.ok !== '1'){ del.dataset.ok = '1'; del.textContent = '本当に削除'; return; }
+      try { await db.collection('hans').doc(x.id).delete(); toast('削除しました'); } catch (e) { toast('削除できませんでした'); }
+    }}, '削除');
+    return h('div', {class: 'fld'}, h('div', {class: 'g2'}, inp, del), h('div', {class: 'hint'}, n + '人が所属。削除すると、その子の班は未設定になります。'));
+  });
+  const add = h('button', {class: 'btn', type: 'button', onclick: async () => {
+    const order = state.hans.reduce((m, x) => Math.max(m, x.order), 0) + 1;
+    try { await db.collection('hans').doc().set({name: '新しい班', order: order}); } catch (e) { toast('追加できませんでした'); }
+  }}, '＋ 班を追加');
+  showOv(h('div', {class: 'panel'},
+    h('div', {class: 'bar'}, h('button', {class: 'btn ghost', type: 'button', onclick: closeOv}, '← 一覧')),
+    h('h2', {class: 'nm', style: 'margin-top:8px'}, '班の設定'),
+    h('p', {class: 'hint'}, '班名を書き換えて、入力欄の外を押すと保存されます。班替えで名前が変わったときは、ここで直すだけで、所属している子の班名もまとめて変わります。'),
+    ...rows, h('div', {class: 'btnrow'}, add)), keep);
+}
+
+/* ---------- バックアップ（データベースの中身と顔写真を、そのまま1つのJSONにまとめる） ---------- */
+function readCollection(name){
+  const col = db.collection(name);
+  const pack = snap => snap.docs.map(d => ({id: d.id, data: d.data() || {}}));
+  return new Promise((res, rej) => {
+    let done = false, unsub = null;
+    const t = setTimeout(() => { if (!done){ done = true; rej(new Error('timeout')); } }, 20000);
+    const finish = v => { if (done) return; done = true; clearTimeout(t); if (typeof unsub === 'function'){ try { unsub(); } catch (e) {} } res(v); };
+    if (typeof col.get === 'function'){
+      col.get().then(s => finish(pack(s)), () => listen());
+    } else listen();
+    function listen(){
+      try {
+        unsub = col.onSnapshot(s => { if (!(s.metadata && s.metadata.fromCache)) finish(pack(s)); }, e => { if (!done){ done = true; clearTimeout(t); rej(e); } });
+        if (done && typeof unsub === 'function'){ try { unsub(); } catch (e) {} }
+      } catch (e) { if (!done){ done = true; clearTimeout(t); rej(e); } }
+    }
+  });
+}
+function blobToBase64(b){
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => { const s = String(r.result); res(s.slice(s.indexOf(',') + 1)); };
+    r.onerror = () => rej(new Error('read'));
+    r.readAsDataURL(b);
+  });
+}
+let backingUp = false;
+async function doBackup(){
+  if (backingUp || !db || !downloads) return;
+  const btn = $('#b-backup');
+  backingUp = true; btn.disabled = true;
+  const label = t => { btn.textContent = t; };
+  try {
+    label('データを読み込み中…');
+    const names = ['scouts', 'leaders', 'events', 'hans'];
+    const cols = {};
+    for (const n of names) cols[n] = await readCollection(n);
+    const ids = [...new Set(cols.scouts.map(d => d.data.photo).filter(v => typeof v === 'string' && v))];
+    const photos = {}, missing = [];
+    for (let i = 0; i < ids.length; i++){
+      label('写真をまとめています… ' + (i + 1) + ' / ' + ids.length);
+      try {
+        const u = photoUrl(ids[i]); if (!u.startsWith('http')) throw new Error('nophoto'); const r = await fetch(u);
+        if (!r.ok) throw new Error('http');
+        const b = await r.blob();
+        photos[ids[i]] = {type: b.type || 'image/jpeg', base64: await blobToBase64(b)};
+      } catch (e) { missing.push(ids[i]); }
+    }
+    const t = new Date();
+    const stamp = t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate());
+    const out = {format: 'scout-roster-backup', version: 1, exportedAt: t.toISOString(),
+      counts: {scouts: cols.scouts.length, leaders: cols.leaders.length, events: cols.events.length, hans: cols.hans.length, photos: Object.keys(photos).length},
+      collections: cols, photos: photos, missingPhotos: missing};
+    label('保存の確認中…');
+    await saveFile('スカウト名簿バックアップ-' + stamp + '.json', new Blob([JSON.stringify(out)], {type: 'application/json'}));
+    toast(missing.length ? 'バックアップを保存しました（写真' + missing.length + '枚は読み込めませんでした）' : 'バックアップを保存しました（' + cols.scouts.length + '人・写真' + ids.length + '枚）');
+  } catch (e) {
+    const c = e && e.code;
+    if (c === 'declined' || (e && e.name === 'AbortError')) toast('保存を取りやめました。');
+    else toast('バックアップを作れませんでした。通信を確認して、もう一度試してください。');
+  } finally {
+    backingUp = false; btn.disabled = false; label('バックアップを書き出す');
+  }
+}
+
+/* ---------- Supabase：ログイン・データ・写真 ---------- */
+const SB_URL = 'https://rblgibpsqlfhiwyzpirz.supabase.co';
+const SB_KEY = 'sb_publishable_zrPLqb6ZlV5kvphBmhEp2A_ZgbQPt-l';
+const sb = window.supabase.createClient(SB_URL, SB_KEY, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: false}});
+const TABLES = ['scouts', 'leaders', 'events', 'hans'];
+const ROLE_LABEL = {owner: 'オーナー', editor: '編集者', attend: '出欠係', viewer: '閲覧のみ'};
+const ROLE_HELP = {owner: 'すべてできる', editor: '名簿の追加・編集と出欠', attend: '名簿を見る・出欠の入力', viewer: '名簿を見るだけ'};
+let myRole = null, myEmail = '';
+
+function genId(){
+  const a = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  return [...crypto.getRandomValues(new Uint8Array(20))].map(x => a[x % 36]).join('');
+}
+
+/* 写真：非公開の保管場所から、期限つきのURLをもらって表示する */
+const photoUrls = new Map();
+function photoUrl(id){ return id ? (photoUrls.get(id) || 'data:,') : 'data:,'; }
+async function signPhotos(ids){
+  const need = [...new Set(ids)].filter(id => id && !photoUrls.has(id));
+  for (let i = 0; i < need.length; i += 100){
+    try {
+      const {data, error} = await sb.storage.from('photos').createSignedUrls(need.slice(i, i + 100), 60 * 60 * 24 * 7);
+      if (!error && data) data.forEach(r => { if (r && r.signedUrl && r.path) photoUrls.set(r.path, r.signedUrl); });
+    } catch (e) {}
+  }
+}
+function makeAssets(){
+  return {
+    upload: async blob => {
+      const id = genId();
+      const {error} = await sb.storage.from('photos').upload(id, blob, {contentType: 'image/jpeg', upsert: false});
+      if (error) throw error;
+      await signPhotos([id]);
+      return {id: id};
+    },
+    delete: async id => { await sb.storage.from('photos').remove([id]); photoUrls.delete(id); }
+  };
+}
+
+/* データ：これまでの名簿と同じ使い方（collection・doc・onSnapshot）でSupabaseの表を読み書きする */
+function makeDb(){
+  const cache = {}, subs = {}, loaded = {}, loading = {};
+  TABLES.forEach(t => { cache[t] = new Map(); subs[t] = new Set(); });
+  const snap = t => ({metadata: {fromCache: false}, docs: [...cache[t].values()].map(r => ({id: r.id, data: () => r.data}))});
+  async function emit(t){
+    if (t === 'scouts') await signPhotos([...cache.scouts.values()].map(r => r.data && r.data.photo).filter(v => typeof v === 'string'));
+    subs[t].forEach(fn => { try { fn(snap(t)); } catch (e) { console.error(e); } });
+  }
+  async function load(t){
+    const {data, error} = await sb.from(t).select('id,data');
+    if (error) throw error;
+    cache[t] = new Map((data || []).map(r => [r.id, {id: r.id, data: r.data || {}}]));
+    loaded[t] = true;
+    await emit(t);
+  }
+  const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+  function merge(a, b){
+    const o = Object.assign({}, a);
+    for (const k of Object.keys(b)) o[k] = (isObj(o[k]) && isObj(b[k])) ? merge(o[k], b[k]) : b[k];
+    return o;
+  }
+  async function put(t, id, data){
+    const prev = cache[t].get(id);
+    cache[t].set(id, {id: id, data: data});
+    emit(t);
+    const {error} = await sb.from(t).upsert({id: id, data: data, updated_at: new Date().toISOString()});
+    if (error){
+      if (prev) cache[t].set(id, prev); else cache[t].delete(id);
+      emit(t);
+      throw error;
+    }
+  }
+  function doc(t, id){
+    id = id || genId();
+    return {
+      id: id,
+      set: data => put(t, id, JSON.parse(JSON.stringify(data))),
+      update: patch => { const cur = cache[t].get(id); return put(t, id, merge(cur ? cur.data : {}, JSON.parse(JSON.stringify(patch)))); },
+      delete: async () => {
+        const prev = cache[t].get(id);
+        cache[t].delete(id); emit(t);
+        const {error} = await sb.from(t).delete().eq('id', id);
+        if (error){ if (prev) cache[t].set(id, prev); emit(t); throw error; }
+      }
+    };
+  }
+  /* ほかの人の変更を、すぐに全員の画面へ */
+  try {
+    sb.channel('roster-db').on('postgres_changes', {event: '*', schema: 'public'}, p => {
+      const t = p.table;
+      if (!cache[t]) return;
+      if (p.eventType === 'DELETE'){ if (p.old && p.old.id) cache[t].delete(p.old.id); }
+      else if (p.new && p.new.id) cache[t].set(p.new.id, {id: p.new.id, data: p.new.data || {}});
+      emit(t);
+    }).subscribe();
+  } catch (e) {}
+  /* しばらく閉じていたら、開き直したときに読み直す */
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden){ hiddenAt = Date.now(); return; }
+    if (hiddenAt && Date.now() - hiddenAt > 60000){
+      if (Date.now() - hiddenAt > 6 * 3600000){ photoUrls.clear(); logVisit(); }
+      TABLES.forEach(t => { if (loaded[t]) load(t).catch(() => {}); });
+    }
+  });
+  return {
+    collection: t => ({
+      doc: id => doc(t, id),
+      onSnapshot: (cb, onErr) => {
+        subs[t].add(cb);
+        if (loaded[t]) cb(snap(t));
+        else if (!loading[t]) loading[t] = load(t).catch(e => { loading[t] = null; if (onErr) onErr(e); });
+        return () => subs[t].delete(cb);
+      },
+      get: async () => { await load(t); return snap(t); }
+    })
+  };
+}
+
+async function saveFile(name, blob){
+  const u = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = u; a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+
+/* 利用記録：開いたときに1回だけ残す（見られるのはオーナーだけ） */
+function logVisit(){ sb.from('access_log').insert({}).then(() => {}, () => {}); }
+
+/* ---------- ログイン（メールアドレスとパスワード） ---------- */
+async function fetchRole(){
+  try {
+    const {data: u} = await sb.auth.getUser();
+    myEmail = (u && u.user && u.user.email) || '';
+    if (!myEmail) return null;
+    const {data, error} = await sb.rpc('my_role');
+    if (error) return null;
+    myRole = ROLE_LABEL[data] ? data : null;
+    return myRole;
+  } catch (e) { return null; }
+}
+async function ensureLogin(){
+  let session = null;
+  try { session = (await sb.auth.getSession()).data.session; } catch (e) {}
+  if (session && await fetchRole()) return true;
+  return new Promise(res => renderAuth(res, !!(session && myEmail)));
+}
+const LOGO = () => $('.logo').cloneNode(true);
+function renderAuth(done, notInvited){
+  const box = $('#auth');
+  box.hidden = false; document.body.classList.add('lock');
+  const a = {mode: 'login'};
+  const finish = () => { box.hidden = true; box.replaceChildren(); document.body.classList.remove('lock'); done(true); };
+  function waiting(){
+    box.replaceChildren(h('div', {class: 'auth'}, LOGO(), h('h1', {}, 'スカウト名簿'),
+      h('p', {}, 'このメールアドレスは、まだ名簿のメンバーに登録されていません。'),
+      h('p', {class: 'num', style: 'font-weight:700'}, myEmail),
+      h('p', {class: 'hint'}, 'オーナーにこのメールアドレスを伝えて、メンバーに追加してもらってください。追加されたら「もう一度確かめる」を押します。'),
+      h('div', {class: 'btnrow'},
+        h('button', {class: 'btn primary', type: 'button', onclick: async e => { e.target.disabled = true; if (await fetchRole()) finish(); else { e.target.disabled = false; toast('まだ追加されていません。'); } }}, 'もう一度確かめる'),
+        h('button', {class: 'btn', type: 'button', onclick: async () => { try { await sb.auth.signOut(); } catch (e) {} myEmail = ''; form(); }}, '別のアドレスで入る'))));
+  }
+  function form(){
+    const signup = a.mode === 'signup';
+    const em = h('input', {class: 'inp', id: 'a-email', type: 'email', autocomplete: 'username', inputmode: 'email', autocapitalize: 'off', placeholder: 'example@gmail.com'});
+    const pw = h('input', {class: 'inp', id: 'a-pass', type: 'password', autocomplete: signup ? 'new-password' : 'current-password', placeholder: signup ? '6文字以上' : ''});
+    const pw2 = signup ? h('input', {class: 'inp', id: 'a-pass2', type: 'password', autocomplete: 'new-password'}) : null;
+    const emsg = h('div', {class: 'emsg', 'aria-live': 'polite'});
+    const go = h('button', {class: 'btn primary big', type: 'submit'}, signup ? '登録して始める' : 'ログイン');
+    const f = h('form', {novalidate: true},
+      h('div', {class: 'fld'}, h('label', {for: 'a-email'}, 'メールアドレス'), em),
+      h('div', {class: 'fld'}, h('label', {for: 'a-pass'}, signup ? 'パスワードを決める' : 'パスワード'), pw),
+      signup ? h('div', {class: 'fld'}, h('label', {for: 'a-pass2'}, 'パスワード（確認のためもう一度）'), pw2) : null,
+      emsg, h('div', {style: 'margin-top:12px'}, go));
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const email = em.value.trim().toLowerCase(), pass = pw.value;
+      if (!/^\S+@\S+\.\S+$/.test(email)){ emsg.textContent = 'メールアドレスを確かめてください。'; return; }
+      if (pass.length < 6){ emsg.textContent = 'パスワードは6文字以上にしてください。'; return; }
+      if (signup && pass !== pw2.value){ emsg.textContent = '確認のパスワードが一致しません。'; return; }
+      go.disabled = true; emsg.textContent = signup ? '登録中…' : 'ログイン中…';
+      try {
+        const r = signup ? await sb.auth.signUp({email: email, password: pass}) : await sb.auth.signInWithPassword({email: email, password: pass});
+        if (r.error){
+          const m = String(r.error.message || '');
+          emsg.textContent = /already|registered|exists/i.test(m) ? 'このメールアドレスは登録済みです。「ログイン」から入ってください。'
+            : /invalid login|credentials/i.test(m) ? 'メールアドレスかパスワードが違います。'
+            : /rate|too many/i.test(m) ? '続けて試しすぎました。少し待ってから試してください。'
+            : 'うまくいきませんでした。通信を確認して、もう一度試してください。';
+          go.disabled = false; return;
+        }
+        if (!r.data || !r.data.session){ emsg.textContent = '登録はできましたが、ログインできませんでした。オーナーに伝えてください。'; go.disabled = false; return; }
+        if (await fetchRole()) finish(); else waiting();
+      } catch (err) { emsg.textContent = '通信を確認して、もう一度試してください。'; go.disabled = false; }
+    });
+    box.replaceChildren(h('div', {class: 'auth'}, LOGO(), h('h1', {}, 'スカウト名簿'),
+      h('p', {class: 'sub'}, signup ? 'はじめての方は、オーナーに伝えたメールアドレスで登録してください。' : '招待されたメンバーだけが使えます。'),
+      h('div', {class: 'seg', role: 'group', style: 'margin-top:12px;align-self:flex-start'},
+        [['login', 'ログイン'], ['signup', 'はじめて使う']].map(m => h('button', {type: 'button', class: a.mode === m[0] ? 'on' : '', 'aria-pressed': a.mode === m[0] ? 'true' : 'false', onclick: () => { a.mode = m[0]; form(); }}, m[1]))),
+      f,
+      h('p', {class: 'hint', style: 'margin-top:16px'}, 'ログインは端末ごとに最初の1回だけです。パスワードを忘れたときは、オーナーに連絡してください。')));
+  }
+  if (notInvited) waiting(); else form();
+}
+
+/* ---------- メンバーと利用状況（オーナーだけ） ---------- */
+function fmtDT(iso){
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日（' + WD[d.getDay()] + '）' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+async function openMembers(keep){
+  if (myRole !== 'owner') return;
+  state.view = {type: 'members'};
+  const bar = h('div', {class: 'bar'}, h('button', {class: 'btn ghost', type: 'button', onclick: closeOv}, '← 一覧'));
+  if (!keep) showOv(h('div', {class: 'panel'}, bar, h('h2', {class: 'nm', style: 'margin-top:8px'}, 'メンバーと利用状況'), h('p', {class: 'sub'}, '読み込み中…')));
+  const since = new Date(Date.now() - 30 * 86400000).toISOString();
+  const [mr, lr] = await Promise.all([
+    sb.from('members').select('email,name,role,created_at').order('created_at'),
+    sb.from('access_log').select('email,opened_at').gte('opened_at', since).order('opened_at', {ascending: false}).limit(5000)
+  ]);
+  if (!state.view || state.view.type !== 'members') return;
+  if (mr.error){ showOv(h('div', {class: 'panel'}, bar, h('div', {class: 'empty'}, h('span', {}, '読み込めませんでした。通信を確認してください。')))); return; }
+  const members = mr.data || [], logs = lr.data || [];
+  const use = new Map();
+  logs.forEach(l => { const u = use.get(l.email) || {n: 0, last: null}; u.n++; if (!u.last) u.last = l.opened_at; use.set(l.email, u); });
+  const nameOf = e => { const m = members.find(x => x.email === e); return m && m.name ? m.name : e; };
+
+  /* 追加フォーム */
+  const em = h('input', {class: 'inp', id: 'm-email', type: 'email', inputmode: 'email', autocapitalize: 'off', autocomplete: 'off', placeholder: 'メールアドレス'});
+  const nm = h('input', {class: 'inp', id: 'm-name', type: 'text', autocomplete: 'off', placeholder: '名前（例：近藤 副長）'});
+  const rl = h('select', {class: 'inp', id: 'm-role'}, ['viewer', 'attend', 'editor', 'owner'].map(r => h('option', {value: r}, ROLE_LABEL[r] + '（' + ROLE_HELP[r] + '）')));
+  const amsg = h('div', {class: 'emsg', 'aria-live': 'polite'});
+  const add = h('button', {class: 'btn primary', type: 'button'}, 'メンバーに追加');
+  add.addEventListener('click', async () => {
+    const email = em.value.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(email)){ amsg.textContent = 'メールアドレスを確かめてください。'; return; }
+    add.disabled = true;
+    const {error} = await sb.from('members').upsert({email: email, name: nm.value.trim(), role: rl.value});
+    add.disabled = false;
+    if (error){ amsg.textContent = '追加できませんでした。もう一度試してください。'; return; }
+    toast('追加しました。アプリのURLを伝えて、「はじめて使う」からこのアドレスで登録してもらってください。');
+    openMembers(true);
+  });
+
+  const rows = members.map(m => {
+    const me = m.email === myEmail;
+    const u = use.get(m.email);
+    const sel = h('select', {class: 'inp', 'aria-label': (m.name || m.email) + 'の役割', disabled: me}, ['viewer', 'attend', 'editor', 'owner'].map(r => h('option', {value: r}, ROLE_LABEL[r])));
+    sel.value = m.role;
+    sel.addEventListener('change', async () => {
+      const {error} = await sb.from('members').update({role: sel.value}).eq('email', m.email);
+      if (error){ toast('変更できませんでした'); sel.value = m.role; } else { m.role = sel.value; toast('役割を変更しました'); }
+    });
+    const del = me ? null : h('button', {class: 'btn small danger', type: 'button'}, '外す');
+    if (del) del.addEventListener('click', async () => {
+      if (del.dataset.ok !== '1'){ del.dataset.ok = '1'; del.textContent = '本当に外す'; return; }
+      const {error} = await sb.from('members').delete().eq('email', m.email);
+      if (error) toast('外せませんでした'); else { toast('外しました。この人はもう名簿を開けません。'); openMembers(true); }
+    });
+    return h('div', {class: 'mrow'},
+      h('div', {class: 'mtop'},
+        h('div', {style: 'min-width:0'}, h('div', {class: 'gn'}, m.name || m.email, me ? h('span', {class: 'rb lead2'}, 'あなた') : null), m.name ? h('div', {class: 'sub num'}, m.email) : null,
+          h('div', {class: 'usage'}, u ? '最後に開いた日時：' + fmtDT(u.last) + '　30日で' + u.n + '回' : 'この30日は開いていません')),
+        del),
+      sel);
+  });
+  const opened = members.filter(m => use.has(m.email)).length;
+  const recent = logs.slice(0, 30);
+  showOv(h('div', {class: 'panel'}, bar,
+    h('h2', {class: 'nm', style: 'margin-top:8px'}, 'メンバーと利用状況'),
+    h('div', {class: 'asum'}, 'この30日で開いた人：' + opened + ' / ' + members.length + '人'),
+    h('p', {class: 'hint'}, 'この画面と利用記録は、オーナーにしか見えません。'),
+    h('div', {class: 'sec'}, h('h3', {}, 'メンバーを追加'),
+      h('div', {class: 'fld', style: 'margin-top:0'}, h('label', {for: 'm-email'}, 'メールアドレス'), em),
+      h('div', {class: 'fld'}, h('label', {for: 'm-name'}, '名前'), nm),
+      h('div', {class: 'fld'}, h('label', {for: 'm-role'}, '役割'), rl),
+      amsg, h('div', {class: 'btnrow'}, add),
+      h('p', {class: 'hint'}, '追加した人に、このアプリのURLを伝えてください。その人が「はじめて使う」から同じメールアドレスで登録すると、名簿が見られるようになります。')),
+    h('div', {class: 'sec'}, h('h3', {}, 'メンバー（' + members.length + '人）'), rows),
+    h('div', {class: 'sec'}, h('h3', {}, '最近の利用'),
+      recent.length ? recent.map(l => h('div', {class: 'srow'}, h('span', {class: 'gn'}, nameOf(l.email)), h('span', {class: 'sub pst'}, fmtDT(l.opened_at))))
+        : h('p', {class: 'hint'}, 'まだ記録はありません。'))), keep);
+}
+
+/* ---------- バックアップから取り込む（オーナーだけ。前の名簿から移すときに使う） ---------- */
+function openRestore(){
+  if (myRole !== 'owner') return;
+  state.view = {type: 'restore'};
+  let bk = null;
+  const emsg = h('div', {class: 'emsg', 'aria-live': 'polite'});
+  const info = h('div', {});
+  const bar1 = h('i', {});
+  const prog = h('div', {class: 'prog', hidden: true}, bar1);
+  const run = h('button', {class: 'btn primary', type: 'button', disabled: true}, '取り込む');
+  const file = h('input', {type: 'file', accept: '.json,application/json', id: 'r-file', class: 'sr'});
+  file.addEventListener('change', async () => {
+    const f = file.files && file.files[0];
+    if (!f) return;
+    emsg.textContent = '読み込み中…'; info.replaceChildren(); run.disabled = true;
+    try {
+      const j = JSON.parse(await f.text());
+      if (!j || j.format !== 'scout-roster-backup' || !j.collections) throw new Error('format');
+      bk = j;
+      const c = j.collections, nPhoto = Object.keys(j.photos || {}).length;
+      info.replaceChildren(h('div', {class: 'sec'}, h('h3', {}, 'ファイルの中身'),
+        h('div', {class: 'srow'}, h('span', {}, 'スカウト・リーダー・保護者'), h('span', {class: 'pst'}, (c.scouts || []).length + '人')),
+        h('div', {class: 'srow'}, h('span', {}, 'リーダー（追加登録）'), h('span', {class: 'pst'}, (c.leaders || []).length + '人')),
+        h('div', {class: 'srow'}, h('span', {}, '出欠の記録'), h('span', {class: 'pst'}, (c.events || []).length + '回分')),
+        h('div', {class: 'srow'}, h('span', {}, '班'), h('span', {class: 'pst'}, (c.hans || []).length + '班')),
+        h('div', {class: 'srow'}, h('span', {}, '顔写真'), h('span', {class: 'pst'}, nPhoto + '枚')),
+        h('p', {class: 'hint'}, j.exportedAt ? fmtDT(j.exportedAt) + 'に書き出したファイルです。' : '')));
+      emsg.textContent = ''; run.disabled = false;
+    } catch (e) { emsg.textContent = 'このファイルは読み込めません。名簿の「バックアップを書き出す」で作ったファイルを選んでください。'; }
+  });
+  run.addEventListener('click', async () => {
+    if (!bk) return;
+    run.disabled = true; prog.hidden = false;
+    const photos = Object.entries(bk.photos || {});
+    const total = TABLES.length + photos.length;
+    let done = 0, failed = 0;
+    const step = t => { done++; bar1.style.width = Math.round(done / total * 100) + '%'; emsg.textContent = t; };
+    try {
+      const now = new Date().toISOString();
+      for (const t of TABLES){
+        const rows = (bk.collections[t] || []).filter(d => d && typeof d.id === 'string').map(d => ({id: d.id, data: d.data || {}, updated_at: now}));
+        for (let i = 0; i < rows.length; i += 100){
+          const {error} = await sb.from(t).upsert(rows.slice(i, i + 100));
+          if (error) throw error;
+        }
+        step('名簿のデータを取り込み中…');
+      }
+      for (const [id, ph] of photos){
+        try {
+          const bin = atob(ph.base64 || '');
+          const u8 = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+          const {error} = await sb.storage.from('photos').upload(id, new Blob([u8], {type: ph.type || 'image/jpeg'}), {contentType: ph.type || 'image/jpeg', upsert: true});
+          if (error) failed++;
+          photoUrls.delete(id);
+        } catch (e) { failed++; }
+        step('写真を取り込み中… ' + (done - TABLES.length + 1 > photos.length ? photos.length : done - TABLES.length + 1) + ' / ' + photos.length);
+      }
+      for (const t of TABLES){ try { await db.collection(t).get(); } catch (e) {} }
+      closeOv();
+      toast(failed ? '取り込みました（写真' + failed + '枚は失敗しました。もう一度取り込むと、やり直せます）' : '取り込みが終わりました。');
+    } catch (e) {
+      emsg.textContent = '途中で止まりました。通信を確認して、もう一度「取り込む」を押してください（何度やっても同じ人が増えることはありません）。';
+      run.disabled = false;
+    }
+  });
+  showOv(h('div', {class: 'panel'},
+    h('div', {class: 'bar'}, h('button', {class: 'btn ghost', type: 'button', onclick: closeOv}, 'キャンセル'), run),
+    h('h2', {class: 'nm', style: 'margin-top:8px'}, 'バックアップから取り込む'),
+    h('p', {class: 'hint'}, '前の名簿で書き出したバックアップ（.json）を選びます。同じ人はデータが上書きされ、重複して増えることはありません。'),
+    h('div', {class: 'btnrow'}, h('label', {class: 'btn lab', for: 'r-file'}, 'ファイルを選ぶ'), file),
+    info, prog, emsg));
+}
+
+/* ---------- 起動 ---------- */
+function toScout(d){
+  const s = toScout0(d);
+  /* 上進（1月）でボーイ隊になった子：組長・次長を外し、ボーイ隊スカウトのタグを自動で付ける（表示上の自動更新。保存データは書き換えない） */
+  const u0 = unitOf(s);
+  if (u0 !== 'ボーイ' && u0 !== '' && u0 !== 'うさぎ' && u0 !== 'しか' && u0 !== 'クマ'){
+    /* ベンチャー隊になったらボーイ隊スカウトのタグを外す */
+    s.kumiRole = '';
+    s.guardians.forEach(g => { g.roles = g.roles.filter(r => r !== 'ボーイ隊スカウト'); });
+  }
+  if (u0 === 'ボーイ'){
+    s.kumiRole = '';
+    if (!s.guardians.length) s.guardians.push({name: '', rel: '', tel: '', roles: []});
+    if (!s.guardians[0].roles.includes('ボーイ隊スカウト')) s.guardians[0].roles.push('ボーイ隊スカウト');
+  }
+  return s;
+}
+function toScout0(d){
+  const x = d.data() || {};
+  const str = v => typeof v === 'string' ? v : '';
+  return {
+    id: d.id, name: str(x.name), kana: str(x.kana), group: normKumi(str(x.group)), kumiRole: KUMI_ROLES.includes(x.kumiRole) ? x.kumiRole : '', han: str(x.han), hanRole: HAN_ROLES.includes(x.hanRole) ? x.hanRole : '', birthday: str(x.birthday),
+    gradeNum: typeof x.gradeNum === 'number' ? x.gradeNum : null, gradeFy: typeof x.gradeFy === 'number' ? x.gradeFy : null,
+    photo: str(x.photo) || null,
+    siblings: Array.isArray(x.siblings) ? x.siblings.filter(v => typeof v === 'string') : [],
+    outside: (Array.isArray(x.outside) ? x.outside : []).filter(o => o && typeof o === 'object' && str(o.name)).map(o => ({name: str(o.name), unit: OUT_UNITS.includes(o.unit) ? o.unit : 'ビーバー隊'})),
+    notes: str(x.notes),
+    guardians: (Array.isArray(x.guardians) ? x.guardians : []).filter(g => g && typeof g === 'object').map(g => ({name: str(g.name), rel: str(g.rel), tel: str(g.tel), roles: Array.isArray(g.roles) ? g.roles.filter(r => ROLES.includes(r)) : []}))
+  };
+}
+function onSnap(snap){
+  const list = snap.docs.map(toScout);
+  list.sort((a, b) => (a.kana || a.name).localeCompare(b.kana || b.name, 'ja'));
+  state.scouts = list;
+  state.byId = new Map(list.map(s => [s.id, s]));
+  state.loaded = true;
+  renderList();
+  if (state.view && state.view.type === 'detail') openDetail(state.view.id, true);
+  refreshAtt();
+  if (state.view && state.view.type === 'leaders') openLeaders(true);
+}
+
+async function boot(){
+  $('#q').addEventListener('input', e => { state.q = e.target.value; renderList(); });
+  $('#b-import').addEventListener('click', openImport);
+  $('#b-backup').addEventListener('click', doBackup);
+  $('#b-add').addEventListener('click', () => openEdit(null));
+  $('#b-att').addEventListener('click', () => openAtt({}));
+  renderList();
+  $('#b-members').addEventListener('click', () => openMembers());
+  $('#b-restore').addEventListener('click', () => openRestore());
+  $('#b-logout').addEventListener('click', async () => { try { await sb.auth.signOut(); } catch (e) {} location.reload(); });
+  const ok = await ensureLogin();
+  if (!ok) return;
+  db = makeDb();
+  assets = makeAssets();
+  downloads = true;
+  canEdit = myRole === 'owner' || myRole === 'editor';
+  canAtt = canEdit || myRole === 'attend';
+  $('#b-add').hidden = !canEdit;
+  $('#b-members').hidden = $('#b-restore').hidden = myRole !== 'owner';
+  $('#b-logout').hidden = false;
+  $('#me').textContent = '　ログイン中：' + myEmail + '（' + ROLE_LABEL[myRole] + '）';
+  logVisit();
+  if (!db){ state.error = 'nodb'; renderList(); return; }
+  try {
+    db.collection('leaders').onSnapshot(snap => {
+      state.leaders = snap.docs.map(toLeader);
+      state.leaderById = new Map(state.leaders.map(l => [l.id, l]));
+      renderList();
+      if (state.view && state.view.type === 'leaders') openLeaders(true);
+      refreshAtt();
+    }, () => {});
+  } catch (e) {}
+  try {
+    db.collection('hans').onSnapshot(snap => {
+      state.hans = snap.docs.map(d => { const x = d.data() || {}; return {id: d.id, name: typeof x.name === 'string' ? x.name : '', order: typeof x.order === 'number' ? x.order : 0}; })
+        .filter(x => x.name).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'ja'));
+      state.hanById = new Map(state.hans.map(x => [x.id, x]));
+      renderList();
+      if (state.view && state.view.type === 'hans') openHans(true);
+    }, () => {});
+  } catch (e) {}
+  try {
+    db.collection('events').onSnapshot(snap => {
+      state.events = eventsSorted(snap.docs.map(toEvent));
+      state.evById = new Map(state.events.map(e => [e.id, e]));
+      if (state.view && state.view.type === 'detail') openDetail(state.view.id, true);
+      refreshAtt();
+    }, () => {});
+  } catch (e) {}
+  const timer = setTimeout(() => { state.slow = true; renderList(); }, 10000);
+  db.collection('scouts').onSnapshot(snap => {
+    if (!snap.metadata.fromCache){ clearTimeout(timer); state.slow = false; }
+    onSnap(snap);
+  }, err => {
+    clearTimeout(timer);
+    state.error = err && err.code === 'revoked' ? 'revoked' : 'error';
+    renderList();
+  });
+}
+boot();
+})();
+</script>
+
+</body></html>
