@@ -442,7 +442,7 @@ function renderList(){
   $('#note').hidden = !(state.slow && state.loaded && !state.error);
   $('#note').textContent = 'データが最新でない可能性があります。通信を確認してください。';
   $('#b-import').hidden = !(canEdit && state.scouts.length);
-  $('#b-backup').hidden = $('#backup-hint').hidden = !(canEdit && downloads && state.loaded && state.scouts.length);
+  $('#b-backup').hidden = $('#backup-hint').hidden = !(myRole === 'owner' && downloads && state.loaded && state.scouts.length);
   main.replaceChildren();
   if (state.error){
     main.append(h('div', {class: 'empty'}, h('strong', {}, '名簿を開けません'),
@@ -1932,7 +1932,7 @@ function blobToBase64(b){
 }
 let backingUp = false;
 async function doBackup(){
-  if (backingUp || !db || !downloads) return;
+  if (backingUp || !db || !downloads || myRole !== 'owner') return;
   const btn = $('#b-backup');
   backingUp = true; btn.disabled = true;
   const label = t => { btn.textContent = t; };
