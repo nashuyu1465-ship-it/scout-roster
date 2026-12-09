@@ -1463,8 +1463,8 @@ function openLeaderEdit(id, from){
     inp.addEventListener('input', () => { d[key] = inp.value; });
     return {wrap: h('div', {class: 'fld'}, h('label', {for: id2}, label), inp), inp: inp};
   }
-  const fName = field('名前', 'l-name', 'name', {attrs: {placeholder: '近藤 花子'}});
-  const fKana = field('ふりがな', 'l-kana', 'kana', {attrs: {placeholder: 'こんどう はなこ'}});
+  const fName = field('名前', 'l-name', 'name', {attrs: {placeholder: '山田 花子'}});
+  const fKana = field('ふりがな', 'l-kana', 'kana', {attrs: {placeholder: 'やまだ はなこ'}});
   const fTel = field('電話番号', 'l-tel', 'tel', {attrs: {type: 'tel', inputmode: 'tel'}});
   const fNotes = field('メモ', 'l-notes', 'notes', {area: true});
   const rbox = h('div', {class: 'chips'});
@@ -2124,8 +2124,8 @@ function renderAuth(done, notInvited){
   const a = {mode: 'login'};
   const finish = () => { box.hidden = true; box.replaceChildren(); document.body.classList.remove('lock'); done(true); };
   function waiting(){
-    const nmIn = h('input', {class: 'inp', id: 'w-name', type: 'text', autocomplete: 'name', placeholder: '例：近藤 花子'});
-    const ntIn = h('input', {class: 'inp', id: 'w-note', type: 'text', autocomplete: 'off', placeholder: '例：カブ隊副長／うさぎ 近藤広晴の母'});
+    const nmIn = h('input', {class: 'inp', id: 'w-name', type: 'text', autocomplete: 'name', placeholder: '例：山田 花子'});
+    const ntIn = h('input', {class: 'inp', id: 'w-note', type: 'text', autocomplete: 'off', placeholder: '例：カブ隊副長／うさぎ 山田太郎の母'});
     const st = h('p', {class: 'hint', 'aria-live': 'polite'});
     const send = h('button', {class: 'btn primary', type: 'button'}, '参加を申請する');
     send.addEventListener('click', async () => {
@@ -2235,7 +2235,7 @@ async function openMembers(keep){
 
   /* 追加フォーム */
   const em = h('input', {class: 'inp', id: 'm-email', type: 'email', inputmode: 'email', autocapitalize: 'off', autocomplete: 'off', placeholder: 'メールアドレス'});
-  const nm = h('input', {class: 'inp', id: 'm-name', type: 'text', autocomplete: 'off', placeholder: '名前（例：近藤 副長）'});
+  const nm = h('input', {class: 'inp', id: 'm-name', type: 'text', autocomplete: 'off', placeholder: '名前（例：山田 副長）'});
   const rl = h('select', {class: 'inp', id: 'm-role'}, ['viewer', 'attend', 'editor', 'owner'].map(r => h('option', {value: r}, ROLE_LABEL[r] + '（' + ROLE_HELP[r] + '）')));
   const amsg = h('div', {class: 'emsg', 'aria-live': 'polite'});
   const add = h('button', {class: 'btn primary', type: 'button'}, 'メンバーに追加');
