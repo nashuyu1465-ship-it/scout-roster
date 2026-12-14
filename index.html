@@ -712,6 +712,7 @@ function openEdit(id){
         guardians: d.guardians.map(g => ({name: g.name.trim(), rel: g.rel.trim(), tel: g.tel.trim(), roles: g.roles.filter(r => ROLES.includes(r))})).filter(g => g.name || g.rel || g.tel || g.roles.length),
         notes: d.notes.trim()
       };
+      if (orig && orig.attDefAbs) data.attDefAbs = orig.attDefAbs; /* 出欠の「ふだんは欠席」の設定は残す */
       const ref = orig ? db.collection('scouts').doc(orig.id) : db.collection('scouts').doc();
       await ref.set(data);
       if (oldPhoto && assets){ try { await assets.delete(oldPhoto); } catch (e) {} }
@@ -1576,11 +1577,23 @@ function toEvent(d){
 }
 function eventsSorted(list){ return list.slice().sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0); }
 function groupOfMark(m){ return KUMI.includes(m.kumi) ? m.kumi : (m.kind === 'leader' ? '隊長・副長' : '組未設定'); }
+/* 出欠の「ふだんは欠席」：設定した人は、設定した日以降の活動日で、何も入力しなければ欠席の扱い。出席を押せば出席になる */
+function defMark(p, ev){
+  const s = p && p.scout;
+  if (!s || !s.attDefAbs || !ev.date || ev.date < s.attDefAbs) return null;
+  return {s: '欠席', note: '', name: p.name, kumi: p.kumi || '', kind: p.kind, auto: true};
+}
+function markOf(ev, p){ return ev.marks[p.key] || defMark(p, ev); }
+function effMarks(ev, people){
+  const out = Object.assign({}, ev.marks);
+  (people || attPeople()).all.forEach(p => { if (!out[p.key]){ const m = defMark(p, ev); if (m) out[p.key] = m; } });
+  return out;
+}
 function stTag(s){ return h('span', {class: 'st ' + (s === '欠席' ? 'abs' : 'oth')}, s); }
-function evSummary(ev){
-  const out = {abs: 0, late: 0, early: 0, byGroup: new Map()};
-  for (const k of Object.keys(ev.marks)){
-    const m = ev.marks[k]; if (m.s === '出席') continue;
+function evSummary(ev, people){
+  const out = {abs: 0, late: 0, early: 0, byGroup: new Map()}, mk = effMarks(ev, people);
+  for (const k of Object.keys(mk)){
+    const m = mk[k]; if (m.s === '出席') continue;
     if (m.s === '欠席') out.abs++; else if (m.s === '遅刻') out.late++; else out.early++;
     const g = groupOfMark(m);
     out.byGroup.set(g, (out.byGroup.get(g) || 0) + 1);
@@ -1637,8 +1650,9 @@ function personStats(key, period){
   const t = todayIso(), a = fyNow() + '-04-01', b = (fyNow() + 1) + '-03-31';
   const evs = state.events.filter(e => e.date && e.date <= t && (period === 'all' || (e.date >= a && e.date <= b)));
   const st = {held: evs.length, abs: 0, late: 0, early: 0, recs: []};
+  const sc = state.byId.get(key), pp = sc ? {key: key, scout: sc, name: sc.name} : null;
   for (const e of evs){
-    const m = e.marks[key]; if (!m || m.s === '出席') continue;
+    const m = e.marks[key] || defMark(pp, e); if (!m || m.s === '出席') continue;
     st.recs.push({ev: e, m: m});
     if (m.s === '欠席') st.abs++; else if (m.s === '遅刻') st.late++; else st.early++;
   }
@@ -1739,9 +1753,9 @@ function addForm(){
     h('div', {class: 'btnrow'}, go));
 }
 function daysView(){
-  const t = todayIso();
+  const t = todayIso(), people = attPeople();
   const rows = state.events.map(ev => {
-    const sm = evSummary(ev), txt = sumText(sm);
+    const sm = evSummary(ev, people), txt = sumText(sm);
     return h('button', {class: 'lrow', type: 'button', onclick: () => { A.evId = ev.id; renderAtt(); }},
       h('div', {class: 'lmain'},
         h('div', {class: 'cn'}, dateLabel(ev.date, true), ev.date === t ? h('span', {class: 'rb lead1'}, '今日') : (ev.date > t ? h('span', {class: 'rb lead2'}, '予定') : null)),
@@ -1784,14 +1798,32 @@ function personView(){
     periodSeg(),
     h('div', {class: 'asum'}, st.held ? st.held + '回中、出席' + (st.held - st.abs) + '回' : '活動日の記録がありません'),
     h('div', {class: 'sub'}, '欠席' + st.abs + '・遅刻' + st.late + '・早退' + st.early),
+    defAbsBox(p),
     h('div', {class: 'sec'}, h('h3', {}, '欠席・遅刻・早退の記録'),
       st.recs.length ? st.recs.map(r => h('div', {class: 'srow'},
         h('div', {style: 'min-width:0'}, h('div', {class: 'gn'}, dateLabel(r.ev.date, true)), (r.ev.title || r.m.note) ? h('div', {class: 'sub'}, [r.ev.title, r.m.note].filter(Boolean).join('　')) : null),
         stTag(r.m.s))) : h('p', {class: 'hint'}, '記録はありません。'))
   ];
 }
+/* リーダーだけ：「ふだんは欠席」の切り替え（めったに来ない人向け）。オンにした日以降の活動日が対象で、過去の記録は変わらない */
+function defAbsBox(p){
+  if (!canAtt || p.kind !== 'leader') return null;
+  const on = !!p.scout.attDefAbs;
+  const btn = h('button', {class: 'btn small', type: 'button', onclick: async () => {
+    btn.disabled = true;
+    try {
+      await db.collection('scouts').doc(p.key).update({attDefAbs: on ? '' : todayIso()});
+      toast(on ? 'ふだんは出席に戻しました' : 'ふだんは欠席にしました');
+    } catch (e) { btn.disabled = false; toast('変更できませんでした。もう一度試してください。'); }
+  }}, on ? '出席に戻す' : '欠席にする');
+  return h('div', {class: 'sec'}, h('h3', {}, '出欠の最初の状態'),
+    h('div', {class: 'row'},
+      h('div', {}, h('div', {class: 'gn'}, on ? 'ふだんは欠席' : 'ふだんは出席'),
+        h('div', {class: 'sub'}, on ? '何も入力しなければ欠席の扱いです。来る日だけ「出席」を押します。' : 'めったに来ないリーダーは「欠席にする」を押すと、来る日だけ入力すればよくなります。')),
+      btn));
+}
 function markRow(ev, p, people){
-  const m = ev.marks[p.key], cur = m ? m.s : '出席';
+  const m = markOf(ev, p), cur = m ? m.s : '出席';
   const hints = []; /* 兄弟の欠席は自動で表示しない（場合によるので、一人ずつ個別に登録する） */
   const seg = h('div', {class: 'as', role: 'group', 'aria-label': p.name + 'の出欠'}, STATUS.map(s => h('button', {type: 'button', class: (cur === s ? 'on ' : '') + (s === '欠席' ? 'abs' : ''), 'aria-pressed': cur === s ? 'true' : 'false',
     onclick: () => { if (cur === s) return; saveMark(ev, p, s, s === '出席' ? '' : (m ? m.note : '')); renderAtt(true); }}, s)));
@@ -1807,7 +1839,7 @@ function markRow(ev, p, people){
   }
   return row;
 }
-function isAbs(ev, p){ const m = ev.marks[p.key]; return !!(m && m.s === '欠席'); }
+function isAbs(ev, p){ const m = markOf(ev, p); return !!(m && m.s === '欠席'); }
 /* 組の見出し：人数の横に出席◯人・欠席◯人（遅刻・早退は出席に数える） */
 function attHead(ev, title, list){
   const ab = list.filter(p => isAbs(ev, p)).length;
@@ -1816,10 +1848,10 @@ function attHead(ev, title, list){
 }
 function eventView(ev){
   const people = attPeople(), byKey = new Map(people.all.map(p => [p.key, p]));
-  const sm = evSummary(ev), t = todayIso();
+  const sm = evSummary(ev, people), t = todayIso(), mk = effMarks(ev, people);
   const grp = new Map();
-  Object.keys(ev.marks).forEach(k => {
-    const m = ev.marks[k]; if (m.s === '出席') return;
+  Object.keys(mk).forEach(k => {
+    const m = mk[k]; if (m.s === '出席') return;
     const g = groupOfMark(m);
     if (!grp.has(g)) grp.set(g, []);
     grp.get(g).push({k: k, m: m, p: byKey.get(k)});
@@ -1851,6 +1883,7 @@ function eventView(ev){
         h('div', {style: 'min-width:0'}, h('div', {class: 'gn'}, name),
           (it.p && it.p.kind === 'leader') ? h('div', {class: 'sub'}, it.p.roles.join('・')) : null,
           it.m.note ? h('div', {class: 'sub'}, it.m.note) : null,
+          it.m.auto ? h('div', {class: 'sub'}, 'ふだんは欠席の設定') : null,
           kidsTxt ? h('div', {class: 'sub'}, kidsTxt) : null),
         stTag(it.m.s));
     })));
@@ -2423,7 +2456,7 @@ function toScout0(d){
     photo: str(x.photo) || null,
     siblings: Array.isArray(x.siblings) ? x.siblings.filter(v => typeof v === 'string') : [],
     outside: (Array.isArray(x.outside) ? x.outside : []).filter(o => o && typeof o === 'object' && str(o.name)).map(o => ({name: str(o.name), unit: OUT_UNITS.includes(o.unit) ? o.unit : 'ビーバー隊'})),
-    notes: str(x.notes),
+    notes: str(x.notes), attDefAbs: str(x.attDefAbs),
     guardians: (Array.isArray(x.guardians) ? x.guardians : []).filter(g => g && typeof g === 'object').map(g => ({name: str(g.name), rel: str(g.rel), tel: str(g.tel), roles: Array.isArray(g.roles) ? g.roles.filter(r => ROLES.includes(r)) : []}))
   };
 }
