@@ -1883,7 +1883,6 @@ function eventView(ev){
         h('div', {style: 'min-width:0'}, h('div', {class: 'gn'}, name),
           (it.p && it.p.kind === 'leader') ? h('div', {class: 'sub'}, it.p.roles.join('・')) : null,
           it.m.note ? h('div', {class: 'sub'}, it.m.note) : null,
-          it.m.auto ? h('div', {class: 'sub'}, 'ふだんは欠席の設定') : null,
           kidsTxt ? h('div', {class: 'sub'}, kidsTxt) : null),
         stTag(it.m.s));
     })));
