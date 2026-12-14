@@ -1591,7 +1591,8 @@ function effMarks(ev, people){
 }
 function stTag(s){ return h('span', {class: 'st ' + (s === '欠席' ? 'abs' : 'oth')}, s); }
 function evSummary(ev, people){
-  const out = {abs: 0, late: 0, early: 0, byGroup: new Map()}, mk = effMarks(ev, people);
+  /* 「ふだんは欠席」で自動で欠席になっている人は、欠席者一覧と欠席◯名には入れない（いつものことなので） */
+  const out = {abs: 0, late: 0, early: 0, byGroup: new Map()}, mk = ev.marks;
   for (const k of Object.keys(mk)){
     const m = mk[k]; if (m.s === '出席') continue;
     if (m.s === '欠席') out.abs++; else if (m.s === '遅刻') out.late++; else out.early++;
@@ -1848,7 +1849,7 @@ function attHead(ev, title, list){
 }
 function eventView(ev){
   const people = attPeople(), byKey = new Map(people.all.map(p => [p.key, p]));
-  const sm = evSummary(ev, people), t = todayIso(), mk = effMarks(ev, people);
+  const sm = evSummary(ev, people), t = todayIso(), mk = ev.marks;
   const grp = new Map();
   Object.keys(mk).forEach(k => {
     const m = mk[k]; if (m.s === '出席') return;
